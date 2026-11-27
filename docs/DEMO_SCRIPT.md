@@ -1,104 +1,198 @@
-# Demo script: set up → tell → show → tell (≈ 15 minutes + Q&A)
+# Demo script: NorthPeak Media+ Funnel Command Center
 
-**In the room:** SVP & GM NorthPeak Media+ (business persona, funds the decision) · Director, Data & AI Platform (technical persona, has to run it).
-**Rule of thumb:** every answer starts at the altitude of the person who asked, then offers the other altitude in one sentence
-("Short answer for you, [exec]: … [architect], the detail is …").
+**Format:** one session, 20–30 min. About 15 min of presenting, the rest is Q&A.
+**In the room:** the **SVP & GM, NorthPeak Media+** (business persona, funds the decision) and the **Director, Data & AI Platform**
+(technical persona, has to run it).
+**Shape:** deck slides 1–4 → live app (cockpit, queue, Genie) → slides 5–9 → Q&A. Slide 10 is backup.
 
-**Before the session:** open the app once (Lakebase scales to zero after 10 idle minutes, so the first click can take a few seconds).
-Pre-run both Genie questions so the answers are warm. Keep `evidence/07_genie.md` open as a fallback. Have the deck on slide 1.
+**Three rules for the whole session**
+1. **Outcome before feature.** Every screen ends with what it means in dollars or time.
+2. **Altitude handoff.** Answer the person who asked at their altitude first, then offer the other one in one line:
+   *"Short version for you: … [to the architect] I'll give you the detail in a second."*
+3. **Say a number, then stop.** Don't read the slide; say the one number on it and let it land.
 
 ---
 
-## 0. Set up (45 s): customer, problem, agenda, check-in
-> "Thanks for the time. Quick framing. NorthPeak Media+ is NorthPeak Retail's retail media network, the highest-margin line in the
-> business. Brands sign annual Joint Business Plans: **$2.05B committed for FY27**. You only earn it when the campaigns under
-> those plans go live and spend.
+## Before you start (T-15 min)
+
+- [ ] Open the app once so Lakebase wakes up (it scales to zero after 10 idle min): https://npm-command-center-7474650286343990.aws.databricksapps.com
+- [ ] In **Ask NorthPeak**, run both Genie questions once so the answers are warm (see 2.3).
+- [ ] Tabs in this order: deck (`deck/NorthPeak_Media_Funnel_Intelligence.pdf`) · app Cockpit · app Work Queue · app Ask NorthPeak ·
+      workspace job run page (DAG) · Catalog Explorer lineage for `serving.seller_work_queue`.
+- [ ] Fallbacks if something is slow: `evidence/07_genie.md` (Genie answers + SQL), `evidence/_app_scope_as_seller.md` (seller scope proof).
+- [ ] In the app, set the region picker to **All regions**.
+
+## Run of show
+
+| # | Time | On screen | Goal |
+|---|---|---|---|
+| 1 | 0:00 | Slide 1 · cover | Frame the customer, the agenda, ask the check-in question |
+| 2 | 1:00 | Slide 2 · outcome | Lead with $18–30M |
+| 3 | 2:30 | Slide 3 · why now | The leak and where it starts |
+| 4 | 4:00 | Slide 4 · solution | Three experiences, then go live |
+| 5 | 4:30 | App · Cockpit | Exec view |
+| 6 | 6:30 | App · Work Queue | Seller view, AI draft, write-back |
+| 7 | 10:00 | App · Ask NorthPeak | Genie, same governed KPIs |
+| 8 | 11:30 | Slide 5 · how it works | Architecture in 60 s, for the architect |
+| 9 | 12:30 | Slides 6–7 · proof and value | Why the number is defensible |
+| 10 | 14:00 | Slide 8 · governance | Only if security hasn't come up yet |
+| 11 | 14:30 | Slide 9 · the ask | Pilot and decision |
+| 12 | 15:30 | Q&A | Slide 10 and the bank below |
+
+---
+
+## 1. Set up · Slide 1 (60 s)
+
+> "Thanks for the time. NorthPeak Media+ is your retail media network, the highest-margin line in the business. Brands commit
+> **$2.05 billion** to you this year through Joint Business Plans, but you only earn it when the campaigns under those plans go live and spend.
 >
-> I'll take about 12 minutes: the outcome first, then three screens (the commit cockpit, a seller's work queue, and asking the data
-> in plain English), then the value and what we'd need from you. I'll leave the rest for your questions.
+> I'll take about 15 minutes: the outcome, why it's happening, then I'll show you the working product, a cockpit for you, a work queue
+> for your sellers, and asking the data in plain English. Then the value and what I'd need from you.
 >
-> Before I start: is the bigger pain today hitting the number, or *knowing* early whether you'll hit it?"
+> One question before I start: today, is the bigger pain **hitting** the number, or **knowing early** whether you'll hit it?"
 
-*(Use their answer: "hitting it" → lean on the work queue; "knowing" → lean on the cockpit and forecast.)*
+*Their answer sets the emphasis. "Hitting it": spend longer in the work queue. "Knowing": spend longer in the cockpit and on the forecast.*
 
-## 1. Tell: the outcome (90 s)
-> "Today we forecast that **78.4%** of those commitments turn into delivered media. That's down from 81.5% two years ago, and it
-> leaves **$443M of FY27 commitments** forecast not to deliver. The leakage starts in one place: campaigns stalling at proposal and
-> measurement, especially clean-room deals, which now make up 37% of campaigns.
+## 2. Tell: the outcome · Slide 2 (90 s)
+
+> "Here's where we land. If your sellers save just 15 to 25% of the campaigns this flags, you add **$18 to 30 million a year of net new
+> media revenue**. That's about 1.4 points of commit realization.
 >
-> What I'll show you flags those campaigns a median **63 days before they're lost**, tells each seller which ones to save this week and
-> why, and, if sellers save 15 to 25% of what it flags, adds **$18–30M a year of net new media revenue**. That's after removing
-> what already comes back on its own. Right now there's **$54.5M at risk** in open campaigns, and you'll see exactly where."
-
-## 2. Show (9 min), each screen with tell → show → tell
-
-### 2.1 Commit Cockpit: for the exec sponsor (2.5 min)
-- **Tell:** "Watch for one number: the gap between committed and forecast delivered."
-- **Show:** the KPI strip (committed, delivered, forecast realization −0.9 pts vs FY26, leakage forecast, **$54.5M revenue at risk**).
-  Then the three-year realization slide, and the funnel chart (the clean-room conversion gap at C3: **84.5% vs 94.1%**, **31 vs 14 days**).
-  Then the breakdown by category and region, and the top JBPs at risk: "these are this week's brand conversations."
-- **Tell:** "So you see the leak by brand and region while there's still time to re-plan flights, not at quarter end."
-
-### 2.2 Seller Work Queue: for the VP Ad Sales / RevOps (4 min)
-- **Tell:** "Now the same data from a seller's chair: what do I do Monday morning?"
-- **Show:** pick an East Account Director. The list is ranked by revenue at risk. Open a high-risk clean-room campaign:
-  - **Why the model flags it**: plain-English drivers (for example "N days in C3 Proposal & Measurement", "Clean-room closed-loop measurement not yet agreed").
-  - **What the notes say**: Claude read the seller's notes and found the blocker. It is *not tagged in the CRM*.
-    There are **211 open campaigns like this**, and **78%** of today's high-risk campaigns are still marked Green.
-  - **Recommended action**: the playbook. Click **Draft plan + email with AI**: drafted from governed campaign facts only, the seller edits and sends.
-  - **Log next step**: written to Lakebase in real time, shown in the Actions Log, replicated back to the lakehouse.
-- **Tell:** "Sellers stop building pipeline spreadsheets, managers see who acted, and RevOps learns which plays actually save campaigns."
-
-### 2.3 Ask NorthPeak (Genie): for both (1.5 min)
-- **Tell:** "Leaders always have the next question. Here they ask it directly."
-- **Show:** "What is our forecast commit realization for FY27 vs FY26?" Open the SQL: it uses the **same metric view** as the cockpit,
-  so the numbers match. Then "Which blockers do seller notes mention most for high-risk open campaigns?"
-- **Tell:** "One definition of every KPI, and it runs as *you*: a seller asking the same question only sees their region."
-
-### 2.4 Under the hood: for the technical persona (1 min, expand only if asked)
-The Lakeflow job DAG (conditional retrain), the pipeline graph with expectations, UC lineage of `serving.seller_work_queue`,
-the model in UC with `@champion`. Then offer: "Happy to go deeper on any layer in Q&A."
-
-## 3. Tell: value and the ask (90 s)
-> "Three things change. Leaders get a daily commit forecast instead of a quarter-end surprise. Sellers get a ranked list with the *why* and a
-> drafted next step. RevOps gets proof of which interventions work, because every action is captured.
+> Two things make that real. It warns a median **63 days** before a campaign is lost, early enough to re-plan a flight. And right now,
+> today, there's **$54.5 million at risk** across 1,364 open campaigns, ranked for each seller.
 >
-> On value: **$18–30M a year net**, plus about 8,600 seller hours a year back to selling. The platform cost is a rounding error
-> next to that: the full three-year history, 40,000 AI note reads and model training cost about $21 to run.
+> That number is net: I've already taken out what comes back on its own through replacement campaigns."
+
+## 3. Why now · Slide 3 (90 s)
+
+> "Realization has slid three years in a row: 81.5, 79.3, and FY27 is forecast at **78.4%**. That's **$443 million** of FY27 commitments
+> that won't deliver. It goes back to the brand, or to Amazon Ads and Walmart Connect.
 >
-> The ask: a **12-week East-region pilot** with 38 sellers, against the other regions as a trend-matched control. At week 6 we read
-> leading indicators: C3 conversion, days in stage, share of flags actioned. At week 12 we read the save rate and realization,
-> and you decide on rollout. I need a RevOps owner for the playbooks."
+> It starts in one place: proposal and measurement. Clean-room deals convert 84.5% vs 94% and take more than twice as long. They've
+> grown from 17% to 37% of your campaigns, so this gets worse as you grow."
+
+*Point at the dark box:*
+> "And your CRM can't see it. **78%** of today's high-risk campaigns are still marked Green. The real blocker sits in the seller's notes."
+
+## 4. The solution · Slide 4 (30 s), then go live
+
+> "So we built three things on one governed platform: a cockpit for you, a work queue for your 120 account directors, and a way to
+> just ask the data. Let me show you instead of telling you."
+
+*Switch to the app.*
+
+## 5. Live: Commit Cockpit (2 min)
+
+- **Tell:** "Watch one gap: committed versus forecast delivered."
+- **Show:**
+  - KPI strip: $2.05B committed, forecast realization, **$443M leakage forecast**, **$54.5M at risk now**.
+  - Realization trend: three years of slide.
+  - Funnel by measurement path: point at the clean-room gap at C3.
+  - Breakdown by category or region, then **top JBPs at risk**: *"these are this week's brand conversations."*
+- **Land:** "You see the leak by brand and region while there's still time to re-plan flights, not at quarter end."
+
+## 6. Live: Seller Work Queue (3.5 min)
+
+- **Tell:** "Now the same data from a seller's chair. It's Monday morning: what do I work on?"
+- **Show:**
+  1. Pick an **East account director** in the seller picker. The list is ranked by revenue at risk.
+  2. Open a **high-risk clean-room campaign**:
+     - **Why it's flagged:** plain-English drivers, for example "N days in C3 Proposal & Measurement" or "Clean-room closed-loop measurement not yet agreed".
+     - **What the notes say:** "Claude read this seller's notes and found the blocker. It's not tagged in the CRM. There are 211 campaigns like this."
+     - **Recommended action:** the playbook step.
+  3. Click **Draft plan + email with AI**. *"Drafted only from governed campaign facts. The seller edits it and sends it, never the AI."*
+  4. Click **Log next step**. Open **Actions Log**: *"Written to Lakebase in real time, and it flows back into the lakehouse."*
+- **Land:** "Sellers stop building pipeline spreadsheets, managers see who acted, and RevOps learns which plays actually save campaigns."
+
+*Altitude switch, one line for the architect:* "That write went to Postgres in Lakebase and replicates to Delta by change data feed, no custom ETL."
+
+## 7. Live: Ask NorthPeak, Genie (1.5 min)
+
+- **Tell:** "You'll always have the next question. Here you just ask it."
+- **Show:**
+  1. *"What is our forecast commit realization for FY27 vs FY26?"* → 78.4% vs 79.3%. Open the SQL: *"It uses the same metric view as
+     the cockpit, so the numbers always match."*
+  2. *"Which blockers do seller notes mention most for high-risk open campaigns?"*
+  3. Point at the badge: **ran as you**.
+- **Land:** "One definition of every KPI, and it runs as the person asking. A seller asking the same question only sees their own region."
+
+*Switch back to the deck.*
+
+## 8. How it works · Slide 5 (60 s, aimed at the architect)
+
+> "Under the hood it's one platform, left to right. Salesforce and ad-platform data land daily. Lakeflow ingests with CDC and
+> data-quality rules. Unity Catalog governs it: region filters, PII masks, lineage, and the metric views you just saw. Claude reads the notes,
+> and a model scores every campaign. Lakebase serves the app. One bundle deploys it all, one job refreshes it nightly."
+
+*If the architect leans in: show the job DAG tab (conditional retrain) and lineage. Otherwise: "Happy to go deeper in Q&A."*
+
+## 9. Proof and value · Slides 6–7 (90 s)
+
+*Slide 6:*
+> "Why trust it? On data it never saw, the weekly risk list caught **49% of the budget that was later lost**, 63 days ahead. Compare that
+> with the obvious alternative, chasing the biggest budgets: same list size, **29%**, and fewer real hits. And every flag says why."
+
+*Slide 7, walk the waterfall left to right:*
+> "Here's the math, no magic. Sellers save one in four flagged campaigns: $41 million of budget. Take out what comes back anyway
+> through replacement campaigns and normal under-delivery: **$29.6 million net**. At 15%, $17.7 million. The save rate is the only
+> assumption, and the pilot measures it. Running all of this so far cost about $21."
+
+## 10. Governance · Slide 8 (30 s, skip if already covered)
+
+> "Your brand data is contractually sensitive, so we tested it as a real seller, not as an admin. An East seller sees East only, in SQL,
+> in Genie and in the app; other regions are refused, and contact details are masked."
+
+## 11. The ask · Slide 9 (60 s)
+
+> "Three things change: you get a daily commit forecast instead of a quarter-end surprise, sellers get a ranked list with the why and a
+> drafted next step, and RevOps learns which plays work.
+>
+> What I'm asking for: a **12-week pilot with the 38 East sellers**, against the other regions as a trend-matched control. At week 6 we
+> read the leading indicators: conversion at C3, days in stage, how many flags get actioned. At week 12, the save rate and realization,
+> and you make the rollout call. I need one thing from you today: **approval, and a RevOps owner for the playbooks**."
+
+*Then stop and ask:* "What would you need to see at week 6 to feel this is working?"
 
 ---
 
 ## Q&A bank
 
-### Business persona (SVP & GM / VP Ad Sales): cost, risk, time to value
-| Question | Answer (exec altitude first) |
-|---|---|
-| "Is $18–30M real? What's the save rate based on?" | "The flag rate is measured; the save rate is the one assumption, which is why it's a range and why the pilot exists." On held-out data the model flagged 49% of the budget that was later lost, 63 days ahead. We subtract the 23% that comes back through replacement campaigns and normal under-delivery. 15% save → $18M, 25% → $30M. |
-| "What does it cost? When does it pay back?" | Run cost so far: ≈ $21 at list price for the whole history, 40k AI note reads and training. Steady state is a nightly serverless job plus a small always-on app and scale-to-zero Lakebase. The real cost is the pilot team's time. One saved mid-size campaign (~$245k average) pays for the year. |
-| "Time to value?" | Production Salesforce feed in 2 weeks (Lakeflow Connect), pilot from week 2, leading indicators at week 6, realization at week 12. |
-| "Four out of five flags are false alarms?" | A flag costs a 15-minute check-in. A miss costs ~$245k. The model's flags are 22% precise vs 15% for "chase the biggest budgets", so fewer wasted calls, and each flag says why. |
-| "My sellers won't use another tool." | It replaces work: the ~3 h/week of pipeline prep becomes a ranked list with drafted next steps. Regional directors review it weekly, and action rates per seller are visible. Phase 2 embeds it in Salesforce. |
-| "Sellers already mark health in the CRM." | 78% of today's high-risk campaigns are marked Green, and 211 open campaigns have a blocker that only appears in notes. The model reads both. |
-| "What if the model is wrong?" | Every score shows its drivers. Sellers act or dismiss, and that is logged. Humans send every email. Retraining only promotes a model that holds its accuracy. |
-| "Is East vs the rest a fair test?" | Not randomized, so we compare against pre-pilot trends in the control regions (difference-in-differences). If you want stronger proof, randomize by seller within East. |
-| "What happens if we do nothing?" | Realization went 81.5% → 79.3% → 78.4% while clean-room share went 17% → 37%. The trend gets worse as the network grows. |
-| "Clean rooms are strategic, we can't slow down on them." | Agreed. The fix is the clean-room motion (starter template, measurement design session), not avoiding it. That's the playbook the queue recommends. |
+**How to answer:** lead with the **bold line** (about 10 seconds), then the detail only if they want it.
+
+### Business persona (SVP & GM): cost, risk, time to value
+
+| They ask | Bold line first | Detail if they want it |
+|---|---|---|
+| "Is $18–30M real?" | **"The early warning is measured; the save rate is the one assumption, so it's a range and the pilot measures it."** | 49% of later-lost budget flagged on held-out data, 63 days ahead. Net of the 23% that comes back through replacements and of normal under-delivery. |
+| "What does it cost? Payback?" | **"Run cost is a rounding error, about $21 so far. One saved campaign pays for the year."** | The average lost campaign is ~$245k. Steady state is a nightly serverless job, a small app and scale-to-zero Lakebase. The real cost is the pilot team's time. |
+| "How fast?" | **"Production feed in 2 weeks, first read at week 6, decision at week 12."** | Lakeflow Connect for Salesforce weeks 0–2, pilot from week 2. |
+| "Most flags are false alarms?" | **"A flag costs a 15-minute check-in; a miss costs about $245k."** | Model flags are 22% precise vs 15% for "biggest budgets first", and each one says why. |
+| "My sellers won't use another tool." | **"It replaces work they already do: about 3 hours a week of pipeline prep."** | Regional directors review it weekly, action rates per seller are visible, and phase 2 embeds it in Salesforce. |
+| "Sellers already mark health in the CRM." | **"78% of today's high-risk campaigns are marked Green."** | 211 open campaigns have a blocker that only appears in notes. The model reads both. |
+| "What if the model is wrong?" | **"Every score shows its reasons, and a human makes every call."** | Sellers act or dismiss and that's logged. Retraining only promotes a model that holds its accuracy. |
+| "Is East vs the rest fair?" | **"We compare against each region's own trend, and we can randomize by seller if you want stronger proof."** | Difference-in-differences against pre-pilot trends. |
+| "What if we do nothing?" | **"81.5 → 79.3 → 78.4, while clean-room share doubled. It gets worse as you grow."** | |
+| "We can't slow down on clean rooms." | **"Agreed. The fix is the clean-room motion, not avoiding clean rooms."** | Starter template and a measurement design session: that's the playbook the queue recommends. |
+| "What's next after the pilot?" | **"Two things: the playbook learns from outcomes, and you get your weekly QBR narrative written for you."** | Every seller action already lands in the lakehouse, so we score which actions actually save campaigns and re-rank the playbook. The same governed tables feed an AI-drafted weekly commit narrative for your QBR, logged like the note enrichment. |
 
 ### Technical persona (Data & AI Platform): architecture, data quality, security, integration
-| Question | Answer (architect altitude) |
-|---|---|
-| "How does Salesforce data get here? What changes with Lakeflow Connect?" | Today, Bulk-API-shaped extracts land in a UC volume, then Auto Loader. In production the Lakeflow Connect Salesforce connector lands typed Delta, so the bronze readers and casts change. The silver contract (Ids, `SystemModstamp`, `IsDeleted`, `__History`) stays, and everything from silver down is unchanged. |
-| "Incremental and deletes?" | `AUTO CDC` keyed on `Id`, sequenced by `SystemModstamp`, `IsDeleted` applied as deletes. Opportunities are SCD2 for stage and amount history. |
-| "Data quality?" | Pipeline expectations on budgets, stage values and orphans: 9 negative-budget and 5 orphan records dropped per pass, visible in the event log. In production: a quarantine table and alerting on expectation failure rates. |
-| "Can a seller see another region? In the app? In Genie?" | No, at every layer. UC row filter (data-driven mapping table) on every seller-readable fact table, declared inside each `CREATE`. Sellers get table-level grants on governed objects only. Genie runs as the user. The app reads Lakebase as its own principal, so per request it asks UC, *as the user*, which regions they can see and enforces that server-side. No token, no data. Proven with an East-seller principal (`evidence/03`, `evidence/_app_scope_as_seller.md`): 491 campaigns, East only, 403 on West. |
-| "Leakage in the model? What's the baseline?" | Stage, activity and note features are rebuilt as of each weekly snapshot, with a time-based split. A logistic baseline gets AUC 0.75 vs 0.76, so we keep LightGBM for the SHAP drivers, not for accuracy. On value, a budget-only list catches most of the dollars at an equal flag count; the model adds precision (22% vs 15%) and the reason. |
-| "Drift and monitoring?" | Today: champion gate on every retrain, plus a conditional retrain branch in the job. Next: Lakehouse Monitoring on `gold.campaign_risk_score`, a rolling monthly back-test, and seller actions as feedback labels. |
-| "Freshness SLA? Failure handling?" | Nightly job, under 24 h freshness. Schedule, failure e-mail and run-duration health rule are in the bundle. In production it runs as the pipeline service principal. Repair runs re-execute only failed tasks. |
-| "Why Lakebase and not just the warehouse?" | Transactional write-back of seller actions and millisecond reads without a warm warehouse. At today's 2k rows the warehouse could serve reads too; the write path and concurrency are why. Synced tables and CDF mean no custom ETL. |
-| "Scaling to 120 sellers?" | Reads are small indexed Postgres queries. The scope lookup is cached per user for 15 min. Genie has per-workspace rate limits; heavy Genie use moves to the metric views directly. |
-| "LLM accuracy and hallucination?" | Extraction uses Claude Haiku with a fixed taxonomy; we measured agreement against CRM-tagged blockers (`evidence/05_genai.md`), retried 4 unparseable notes, and tightened the prompt when routine IO redlines were misread as blockers. Drafts use only governed campaign facts, and a human sends. |
-| "How do we operate and deploy it?" | One Declarative Automation Bundle: schemas, pipeline, job, Lakebase, synced tables, Genie space and app. `bundle deploy` rebuilds it from git. |
+
+| They ask | Bold line first | Detail if they want it |
+|---|---|---|
+| "How does Salesforce get here? Lakeflow Connect?" | **"Production swaps the landing for Lakeflow Connect; from silver down nothing changes."** | Today, Bulk-API-shaped extracts go into a UC volume, then Auto Loader. Connect lands typed Delta, so the bronze readers and casts change; the silver contract (Ids, `SystemModstamp`, `IsDeleted`, `__History`) stays. |
+| "Incremental? Deletes?" | **"AUTO CDC on Id, sequenced by SystemModstamp, deletes applied."** | Opportunities are SCD2, for stage and amount history. |
+| "Data quality?" | **"Expectations in the pipeline, with pass/fail counts in the event log."** | 9 negative-budget and 5 orphan records dropped per pass. Production adds a quarantine table and alerting. |
+| "Can a seller see another region?" | **"No, at every layer, and we proved it as a real seller, not an admin."** | UC row filter (data-driven mapping table) on every seller-readable table, plus table-level grants only. Genie runs as the user. The app asks UC, as the user, which regions they can see and enforces that server-side; no token, no data. East seller: 491 campaigns, East only, 403 on West. Testing that way caught two real bugs, both fixed. |
+| "Label leakage? Baseline?" | **"Features are rebuilt as of each week; the split is by time."** | Logistic baseline AUC 0.75 vs 0.76, so LightGBM is kept for its plain-English reasons, not accuracy. Against "biggest budgets", the model's edge is precision and the why. |
+| "Drift, especially as clean rooms grow?" | **"Today a champion gate on every retrain; next, monitoring on the scores and a rolling back-test."** | Lakehouse Monitoring on `gold.campaign_risk_score`, sliced by measurement path so clean-room drift shows first. A monthly rolling back-test. Seller actions as feedback labels. |
+| "Freshness? Failures?" | **"Nightly, under 24 hours, with alerts."** | Schedule, failure e-mail and duration health rule are in the bundle. Repair runs re-run only failed tasks. Production run-as is the pipeline service principal. |
+| "Why Lakebase, not the warehouse?" | **"Because sellers write back, and the app needs millisecond reads without a warm warehouse."** | At today's volume the warehouse could serve reads; the write path and concurrency are why. Synced tables and change data feed mean no custom ETL. |
+| "Scaling to 120 sellers?" | **"Small indexed Postgres reads; each user's scope is cached for 15 minutes."** | Genie has per-workspace rate limits; heavy use moves to the metric views directly. |
+| "LLM accuracy, hallucination?" | **"Fixed taxonomy for extraction, governed facts only for drafts, and a human sends."** | Agreement is measured against CRM-tagged blockers (`evidence/05_genai.md`). The prompt was tightened after routine IO redlines were misread as blockers. |
+| "How was it built? How do you know it's right?" | **"Built with Claude Code, then a second model reviewed it cold, and we tested as a real seller."** | The independent review found the app trusting a browser parameter and two gold tables without a filter; both were fixed and re-proven. |
+| "How do we deploy and run it?" | **"One bundle, one job."** | `bundle deploy` stands up schemas, pipeline, job, Lakebase, synced tables, Genie space and app from git. |
+
+### If something breaks live
+- **App slow on first click:** "Lakebase scales to zero overnight to save cost. This is the wake-up." Keep talking through the slide.
+- **Genie slow or odd:** open `evidence/07_genie.md`: "Here's the same question with its SQL and result."
+- **Asked for proof of seller scope:** open `evidence/_app_scope_as_seller.md`.
