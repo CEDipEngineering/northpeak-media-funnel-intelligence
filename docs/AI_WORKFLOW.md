@@ -17,6 +17,7 @@ code, debugging and evidence collection, and verified each step against the live
 | ML | Point-in-time feature snapshots, LightGBM vs LR baseline, UC registry, SHAP → plain-English drivers, back-test | Required time-based split and leakage guard |
 | Serving / App | Discovered that Lakebase Autoscaling, synced tables, Genie spaces and apps are all bundle resources, so the whole solution deploys from one bundle. Adapted the apx Lakebase module from provisioned instances to Autoscaling endpoints | UX review of cockpit / queue / Genie pages |
 | Governance blockers | Found no `CREATE CATALOG` on the shared metastore, so used **Lakebase change data feed → Delta** for write-back instead of a Lakebase UC catalog. Prefixed all account-level objects (`cedip_npm_*`) because the account is shared | Approved approach |
+| Security test | Ran the same SQL as an East-seller service principal. Masks worked, but the **row filter let the seller see every region**: inside the policy function, `m.sales_region = sales_region` bound to the mapping table's own column (parameter shadowing). Renamed the parameter to `row_region` and re-proved it: the seller now sees East only | Testing with a real non-admin principal, not just admin queries, is what caught it |
 | Evidence | Wrote `scripts/export_run_notebooks.py` (decodes job-run exports into `.ipynb` + `.md` **with real outputs**) and `scripts/collect_evidence.py` (queries the live system into `evidence/*.md`) | Evaluators read text only, so every claim has text evidence |
 
 ## Prompt patterns that worked

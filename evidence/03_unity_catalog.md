@@ -1,6 +1,6 @@
 # Unity Catalog: governance (row filters, masks, grants, tags, lineage)
 
-_Collected 2026-11-27 13:20 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 13:57 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 ### Policy functions
 
@@ -19,22 +19,13 @@ SHOW USER FUNCTIONS IN ops
 ```
 Function:      cedip_febar_catalog.ops.region_filter
 Type:          SCALAR
-Input:         sales_region STRING
+Input:         row_region STRING
 Returns:       BOOLEAN
 Comment:       Row filter: leadership + data engineering see all regions; sellers see only their region(s) via ops.region_access.
 Deterministic: true
 Data Access:   READS SQL DATA
 Configs:       runtime.databricks.sql.functions.counter_diff.enabled=true
                runtime.databricks.sql.functions.time_bucket.enabled=true
-               spark.connect.cloudfetch.transparent.enabled=true
-               spark.connect.cloudfetch.transparent.prefetchDepth=6
-               spark.connect.inline.result.byteLimit.enabled=true
-               spark.connect.qrc.transparent.enabled=false
-               spark.connect.resultCachingShadowMode.billingMeter.enabled=true
-               spark.connect.session.connectML.enabled=true
-               spark.connect.session.connectML.mlCache.memoryControl.maxModelSize=268435456
-               spark.connect.session.planCache.analyzedPlan.enabled=false
-               spark.connect.session.planCompression.threshold=10485760
                spark.databricks.ai.adaptiveBatch.initialSize=4
                spark.databricks.ai.adaptiveBatch.maxRetries=30
                spark.databricks.ai.adaptiveBatch.partitionJitterEnabled=true
@@ -43,7 +34,16 @@ Configs:       runtime.databricks.sql.functions.counter_diff.enabled=true
                spark.databricks.ai.grpc.sync.retriableStatusCodes=UNAVAILABLE,RESOURCE_EXHAUSTED,DEADLINE_EXCEEDED,ABORTED,CANCELLED
                spark.databricks.docingest.apdfl.sandbox.enabled=false
                spark.databricks.docingest.batchEval.size=8
-               spark.data
+               spark.databricks.docingest.contentElementTypes.excluded=
+               spark.databricks.docingest.maxDocumentPages=1000
+               spark.databricks.docingest.pagination.concurrency=1
+               spark.databricks.docingest.pdf.drawFlags=USE_ANNOT_FACES
+               spark.databricks.docingest.stage2.descriptionModel=databricks-gemma-3-12b
+               spark.databricks.docingest.version.default=2.0
+               spark.databricks.sql.ai.hermes.embeddingBatch.enabled=true
+               spark.databricks.sql.ai.partitionProcessor.aimdLimiter.enabled=true
+               spark.databricks.sql.ai.partitionProcessor.aimdLimiter.max=200
+ 
 ```
 
 ### `ops.mask_email`
@@ -226,3 +226,99 @@ SELECT contact_id, email, phone FROM gold.dim_contact ORDER BY contact_id LIMIT 
 - upstream tables: -
 - downstream tables: cedip_febar_catalog.silver.sfdc_media_campaign
 - produced by pipelines: 07de8288-a867-4d55-89bd-d5b5afe47f94
+
+### Row filter + mask proof: same SQL, two identities
+
+- **Builder:** `carlos.dip@databricks.com` (member of `cedip_npm_media_leadership` + `cedip_npm_data_engineering`)
+- **Seller:** service principal `cedip-npm-seller-east-sp` (`59f59d21-c238-47c2-a6c3-b698c8361f45`), member of `cedip_npm_sellers_east` only
+
+#### Open campaigns by region (gold.campaign_360)
+
+```sql
+SELECT sales_region, count(*) AS open_campaigns, round(sum(revenue_at_risk)/1e6, 1) AS revenue_at_risk_m FROM gold.campaign_360 WHERE status = 'Open' GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | open_campaigns | revenue_at_risk_m |
+|---|---|---|
+| Canada | 173 | 6.9 |
+| Central | 344 | 15.0 |
+| East | 491 | 19.2 |
+| West | 356 | 14.3 |
+
+**as East seller:**
+
+| sales_region | open_campaigns | revenue_at_risk_m |
+|---|---|---|
+| East | 491 | 19.2 |
+
+#### FY27 commitments by region (gold.jbp_commit_forecast)
+
+```sql
+SELECT sales_region, count(*) AS jbps, round(sum(committed_amount)/1e6, 1) AS committed_m FROM gold.jbp_commit_forecast WHERE fiscal_year = 'FY27' GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | jbps | committed_m |
+|---|---|---|
+| Canada | 48 | 288.2 |
+| Central | 111 | 551.4 |
+| East | 144 | 703.5 |
+| West | 112 | 506.8 |
+
+**as East seller:**
+
+| sales_region | jbps | committed_m |
+|---|---|---|
+| East | 144 | 703.5 |
+
+#### Metric view inherits the filter (gold.mv_commit_realization)
+
+```sql
+SELECT sales_region, round(MEASURE(forecast_realization), 3) AS forecast_realization FROM gold.mv_commit_realization WHERE fiscal_year = 'FY27' GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | forecast_realization |
+|---|---|
+| Canada | 0.768 |
+| Central | 0.787 |
+| East | 0.793 |
+| West | 0.775 |
+
+**as East seller:**
+
+| sales_region | forecast_realization |
+|---|---|
+| East | 0.793 |
+
+#### Brand contact PII (gold.dim_contact): column masks
+
+```sql
+SELECT contact_id, first_name, email, phone FROM gold.dim_contact ORDER BY contact_id LIMIT 3
+```
+
+**as builder:**
+
+| contact_id | first_name | email | phone |
+|---|---|---|---|
+| 0035Hn00000UnTe2AR | Tara | tharris@juniperjuiceco.com | +1-772-474-7494 |
+| 0035Hn00000UnTfj4r | Leah | lramirez@juniperjuiceco.com | +1-455-233-7406 |
+| 0035Hn00000UnTgWc4 | Patrick | psmith@elmsteadcosmetics.com | +1-622-997-6005 |
+
+**as East seller:**
+
+| contact_id | first_name | email | phone |
+|---|---|---|---|
+| 0035Hn00000UnTe2AR | Tara | t*****@juniperjuiceco.com | ***-***-7494 |
+| 0035Hn00000UnTfj4r | Leah | l*****@juniperjuiceco.com | ***-***-7406 |
+| 0035Hn00000UnTgWc4 | Patrick | p*****@elmsteadcosmetics.com | ***-***-6005 |
+
+#### Identity check (executed as the seller principal)
+
+| identity | in_sellers_east | in_leadership |
+|---|---|---|
+| 59f59d21-c238-47c2-a6c3-b698c8361f45 | true | false |

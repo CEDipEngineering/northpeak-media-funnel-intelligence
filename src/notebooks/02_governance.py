@@ -36,12 +36,14 @@ run("""CREATE TABLE IF NOT EXISTS ops.region_access (group_name STRING, sales_re
 rows = ", ".join(f"('{g}', '{r}')" for r, g in SELLER_GROUPS.items())
 run(f"INSERT OVERWRITE ops.region_access VALUES {rows}")
 
-run(f"""CREATE OR REPLACE FUNCTION ops.region_filter(sales_region STRING)
+# NB: the parameter must not share a name with a column of ops.region_access, or the predicate inside EXISTS
+# binds to the mapping table's own column and the filter silently allows everything.
+run(f"""CREATE OR REPLACE FUNCTION ops.region_filter(row_region STRING)
 RETURNS BOOLEAN
 COMMENT 'Row filter: leadership + data engineering see all regions; sellers see only their region(s) via ops.region_access.'
 RETURN is_account_group_member('{LEADERSHIP}') OR is_account_group_member('{DATA_ENG}')
     OR EXISTS (SELECT 1 FROM {CATALOG}.ops.region_access m
-               WHERE m.sales_region = sales_region AND is_account_group_member(m.group_name))""")
+               WHERE m.sales_region = row_region AND is_account_group_member(m.group_name))""")
 
 run(f"""CREATE OR REPLACE FUNCTION ops.mask_email(email STRING)
 RETURNS STRING
