@@ -171,7 +171,7 @@ dp.create_auto_cdc_flow(
 @dp.expect("flight_dates_ordered", "Flight_End__c >= Flight_Start__c")
 def v_media_campaign_clean():
     return spark.readStream.table(f"{B}.sfdc_media_campaign").select(
-        "Id", "Name", "Opportunity__c", "Account__c", "OwnerId", "Stage__c",
+        "Id", F.regexp_replace("Name", "'S ", "'s ").alias("Name"), "Opportunity__c", "Account__c", "OwnerId", "Stage__c",
         ts("Stage_Entered_Date__c").alias("Stage_Entered_Date__c"), "Ad_Product__c", "Measurement_Path__c",
         "Primary_Competitor__c", F.col("Planned_Budget__c").cast("decimal(18,2)").alias("Planned_Budget__c"),
         F.to_date("Flight_Start__c").alias("Flight_Start__c"), F.to_date("Flight_End__c").alias("Flight_End__c"),

@@ -18,7 +18,7 @@ resources:
         - name: genie-space
           genie_space:
             name: NorthPeak Media+ Ad Sales Funnel
-            space_id: ${resources.genie_spaces.ad_sales_funnel.space_id}
+            space_id: ${resources.genie_spaces.ad_sales_funnel.id}
             permission: CAN_RUN
         - name: llm
           serving_endpoint:

@@ -70,3 +70,8 @@ resources:
           notebook_task:
             notebook_path: ../src/notebooks/07_publish_gold_and_serving.py
             base_parameters: {catalog: "${var.catalog}"}
+        - task_key: refresh_lakebase
+          depends_on: [{task_key: publish_gold_and_serving}]
+          notebook_task:
+            notebook_path: ../src/notebooks/08_refresh_lakebase.py
+            base_parameters: {catalog: "${var.catalog}"}

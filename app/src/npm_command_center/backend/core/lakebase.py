@@ -62,6 +62,11 @@ def initialize_models(engine: Engine) -> None:
     with engine.begin() as conn:
         conn.execute(text("CREATE SCHEMA IF NOT EXISTS app"))
     SQLModel.metadata.create_all(engine)
+    try:  # Lakebase change data feed (-> Delta in Unity Catalog) needs full row images
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE app.seller_actions REPLICA IDENTITY FULL"))
+    except Exception as e:  # table owned by another role (e.g. created by the deployer)
+        logger.info(f"replica identity not changed: {str(e).splitlines()[0]}")
     logger.info("Lakebase app schema ready")
 
 

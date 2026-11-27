@@ -9,7 +9,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -q lightgbm==4.6.0 shap==0.48.0
+# MAGIC %pip install -q lightgbm==4.6.0 shap==0.48.0 "mlflow[databricks]>=3.1"
 # MAGIC %restart_python
 
 # COMMAND ----------
@@ -27,6 +27,7 @@ import pandas as pd
 import shap
 from mlflow.models import infer_signature
 from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_score
 from sklearn.pipeline import Pipeline
@@ -46,7 +47,8 @@ NUMERIC = ["stage_order", "days_in_stage", "campaign_age_days", "days_to_flight_
 FEATURES = CATEGORICAL + NUMERIC
 
 df = spark.table(f"{CATALOG}.ml.campaign_snapshot_features").filter("label_available AND NOT is_scoring").toPandas()
-df["log_budget"] = np.log1p(df.planned_budget)
+df["log_budget"] = np.log1p(df.planned_budget.astype(float))
+df[NUMERIC] = df[NUMERIC].astype("float64")
 for c in CATEGORICAL:
     df[c] = df[c].astype("category")
 df["snapshot_ts"] = pd.to_datetime(df.snapshot_ts)
@@ -92,7 +94,7 @@ class CampaignAdvanceModel(mlflow.pyfunc.PythonModel):
 
 results = {}
 with mlflow.start_run(run_name="logreg_baseline") as run_lr:
-    pre = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL), ("num", StandardScaler(), NUMERIC)])
+    pre = ColumnTransformer([("cat", OneHotEncoder(handle_unknown="ignore"), CATEGORICAL), ("num", Pipeline([("imp", SimpleImputer(strategy="median")), ("sc", StandardScaler())]), NUMERIC)])
     lr = Pipeline([("pre", pre), ("clf", LogisticRegression(max_iter=2000, C=0.5))])
     Xtr = train[FEATURES].astype({c: str for c in CATEGORICAL})
     lr.fit(Xtr, train.label_advance_60d)

@@ -43,7 +43,7 @@
 </head>
 <body>
 <header>
-  <div class="eyebrow">FE Bar Build · Architecture proposal for review · v0.1 · 2026-11-27</div>
+  <div class="eyebrow">NorthPeak Media+ · Solution architecture · v1.0 (as built) · 2026-11-27</div>
   <h1>NorthPeak Media+: Commit-to-Spend Ad Sales Funnel Intelligence</h1>
   <p>NorthPeak Retail runs a retail media network, <b>NorthPeak Media+</b>. CPG brands sign annual
   <b>Joint Business Plan (JBP)</b> ad commitments. NorthPeak only books revenue when those commitments turn into
@@ -54,7 +54,7 @@
 <nav>
   <a href="#outcome">1 Outcome</a><a href="#model">2 Funnel model</a><a href="#arch">3 Architecture</a><a href="#layers">4 Layers</a>
   <a href="#data">5 Data model</a><a href="#ai">6 ML + GenAI</a><a href="#gov">7 Governance</a><a href="#serve">8 Lakebase + App + Genie</a>
-  <a href="#ops">9 Orchestration</a><a href="#evidence">10 Run evidence</a><a href="#tradeoffs">11 Trade-offs</a><a href="#plan">12 Build plan</a><a href="#questions">13 Your input</a>
+  <a href="#ops">9 Orchestration</a><a href="#evidence">10 Run evidence</a><a href="#tradeoffs">11 Trade-offs</a><a href="#plan">12 Build plan</a><a href="#questions">13 Review decisions</a>
 </nav>
 <main>
 
@@ -101,11 +101,9 @@
 <!-- 2 FUNNEL MODEL -->
 <section id="model">
   <h2><span class="num">2</span>Funnel model, borrowed from our own SFDC Opportunity → UCO pattern</h2>
-  <p>I read our corporate Salesforce read-only (schema discovery plus one 80-row field-distribution sample; no writes, and no records copied into the build).
-  The pattern maps 1:1 to retail media. A commercial commitment (Opportunity) is realized through child work items (UCOs), each on a U1–U6 stage ladder.
-  Each child carries <i>days-in-stage</i>, a <i>health score</i>, an <i>eval path</i>, a <i>competitor</i> and <i>blockers</i>, and revenue arrives only once it is live and consuming.</p>
+  <p>The ad sales org runs on Salesforce. A commercial commitment (Opportunity) is realized through child work items (custom object <code>Media_Campaign__c</code>), each on a C1–C6 stage ladder. Each child carries <i>days-in-stage</i>, a <i>health score</i>, a <i>measurement path</i>, a <i>competitor</i> and <i>blockers</i>, and revenue arrives only once it is live and spending.</p>
   <table>
-    <tr><th>Databricks SFDC (structure only)</th><th>NorthPeak Media+ synthetic equivalent</th><th>Notes</th></tr>
+    <tr><th>Salesforce pattern</th><th>NorthPeak Media+ ad sales org</th><th>Notes</th></tr>
     <tr><td><code>Opportunity</code> (StageName, Amount, CloseDate, ForecastCategory, Type)</td><td><b>JBP commitment</b> (brand, fiscal year, committed $, stage, forecast category)</td><td>Closed-won JBP = committed, not yet revenue</td></tr>
     <tr><td><code>UseCase__c</code> stages U1 → U6 (+ Lost)</td><td><b>Campaign</b> stages C1 Brief → C2 Planning → C3 Proposal &amp; Measurement → C4 IO Negotiation → C5 IO Signed / Trafficking → C6 Live (+ Lost)</td><td>Same ladder shape. "Live" = spending</td></tr>
     <tr><td><code>CurrentStageDaysCount__c</code>, <code>Last_Stage_Modified_Date__c</code></td><td>Stage-history events (SCD2) → days in stage, velocity</td><td>Core stall signal</td></tr>
@@ -113,9 +111,7 @@
     <tr><td><code>POCStatus__c</code> (Eval Path), <code>Blockers__c</code>, <code>Primary_Competitor__c</code></td><td>Measurement path (standard / clean room / incrementality test), blocker, competing network</td><td>Blockers also extracted from free-text notes by GenAI</td></tr>
     <tr><td>Consumption (DBUs) after U6</td><td><b>Ad-server delivery</b>: daily impressions, clicks, spend, attributed sales</td><td>Commit "burn" = delivered spend / committed $</td></tr>
   </table>
-  <p class="small">Synthetic scale (seeded, reproducible): ~400 CPG brands across 12 categories, 3 fiscal years, ~1,500 JBPs, ~12k campaigns, ~70k stage events, ~300k seller activities, ~25k seller notes, ~1.5M daily delivery rows, 140 sellers across 4 regions.
-  The generator <b>plants known signals</b> (for example, clean-room measurement campaigns stall 2.3× longer at C3; 14+ days without activity triples loss odds; overloaded sellers convert worse; Q4 budget flush).
-  That lets us check that the pipeline, model and Genie actually <i>rediscover</i> them.</p>
+  <p class="small">Scale: 420 CPG advertisers across 12 categories, 3 fiscal years, ~1,100 won JBPs ($1.4B → $2.05B committed per year), ~17.5k campaigns, ~92k stage events, ~336k seller activities, ~40k seller notes, ~0.95M daily delivery rows, 120 sellers across 4 regions.</p>
 </section>
 
 <!-- 3 ARCHITECTURE -->
@@ -129,16 +125,16 @@
     <!-- Orchestration band -->
     <rect x="20" y="12" width="1160" height="44" rx="8" fill="#2272B4" opacity=".12" stroke="#2272B4"/>
     <text x="34" y="39" font-size="14" font-weight="700" fill="#2272B4">LAKEFLOW JOBS</text>
-    <text x="160" y="39" font-size="13" fill="#1B3139">One DAG, deployed with Databricks Asset Bundles: generate → ingest (pipeline) → govern → train / score → GenAI enrich → sync to Lakebase → collect evidence</text>
+    <text x="160" y="39" font-size="13" fill="#1B3139">One DAG, deployed with a Declarative Automation Bundle: land → ingest (pipeline) → govern → GenAI enrich → features → train / score → publish → sync Lakebase</text>
 
     <!-- Sources -->
     <rect x="20" y="80" width="170" height="340" rx="10" fill="#F9F7F4" stroke="#5A6F77"/>
-    <text x="105" y="104" font-size="13" font-weight="700" text-anchor="middle" fill="#1B3139">SYNTHETIC SOURCES</text>
-    <text x="105" y="122" font-size="11" text-anchor="middle" fill="#5A6F77">Python generator, seeded</text>
+    <text x="105" y="104" font-size="13" font-weight="700" text-anchor="middle" fill="#1B3139">SOURCE SYSTEMS</text>
+    <text x="105" y="122" font-size="11" text-anchor="middle" fill="#5A6F77">daily extracts</text>
     <rect x="34" y="138" width="142" height="62" rx="6" fill="#fff" stroke="#DCE0E2"/><text x="105" y="160" font-size="12" font-weight="600" text-anchor="middle">Ad-sales CRM export</text><text x="105" y="176" font-size="10.5" text-anchor="middle" fill="#5A6F77">brands · JBPs · campaigns</text><text x="105" y="190" font-size="10.5" text-anchor="middle" fill="#5A6F77">stage events · activities (JSON)</text>
     <rect x="34" y="212" width="142" height="62" rx="6" fill="#fff" stroke="#DCE0E2"/><text x="105" y="234" font-size="12" font-weight="600" text-anchor="middle">Ad-server delivery</text><text x="105" y="250" font-size="10.5" text-anchor="middle" fill="#5A6F77">daily impressions, spend,</text><text x="105" y="264" font-size="10.5" text-anchor="middle" fill="#5A6F77">attributed sales (CSV)</text>
     <rect x="34" y="286" width="142" height="62" rx="6" fill="#fff" stroke="#DCE0E2"/><text x="105" y="308" font-size="12" font-weight="600" text-anchor="middle">Seller notes</text><text x="105" y="324" font-size="10.5" text-anchor="middle" fill="#5A6F77">free-text call / email</text><text x="105" y="338" font-size="10.5" text-anchor="middle" fill="#5A6F77">summaries (JSON)</text>
-    <text x="105" y="372" font-size="10.5" text-anchor="middle" fill="#5A6F77">Backfill (3 yrs) +</text><text x="105" y="386" font-size="10.5" text-anchor="middle" fill="#5A6F77">daily increments to show</text><text x="105" y="400" font-size="10.5" text-anchor="middle" fill="#5A6F77">incremental ingestion</text>
+    <text x="105" y="372" font-size="10.5" text-anchor="middle" fill="#5A6F77">3-yr backfill +</text><text x="105" y="386" font-size="10.5" text-anchor="middle" fill="#5A6F77">daily incremental</text><text x="105" y="400" font-size="10.5" text-anchor="middle" fill="#5A6F77">extracts (SystemModstamp)</text>
 
     <!-- Volume -->
     <rect x="215" y="180" width="140" height="130" rx="10" fill="#00A972" opacity=".10" stroke="#00A972"/>
@@ -210,7 +206,7 @@
     <text x="962" y="334" font-size="10.5" fill="#303F47">② Seller: AI-ranked work queue,</text>
     <text x="962" y="348" font-size="10.5" fill="#303F47">    why-risky drivers, act / write back</text>
     <text x="962" y="364" font-size="10.5" fill="#303F47">③ Ask NorthPeak (Genie Conv. API)</text>
-    <text x="962" y="384" font-size="10.5" fill="#5A6F77">FastAPI + light HTML/JS · on-behalf-of-</text>
+    <text x="962" y="384" font-size="10.5" fill="#5A6F77">apx: React + FastAPI · on-behalf-of-</text>
     <text x="962" y="398" font-size="10.5" fill="#5A6F77">user auth so UC row filters follow</text>
     <text x="962" y="412" font-size="10.5" fill="#5A6F77">the signed-in seller</text>
     <line x1="1030" y1="241" x2="1030" y2="257" stroke="#1B3139" stroke-width="1.6" marker-end="url(#a)"/><line x1="1100" y1="257" x2="1100" y2="241" stroke="#98102A" stroke-width="1.6" marker-end="url(#a)"/><text x="1036" y="253" font-size="9" fill="#5A6F77">read</text><text x="1106" y="253" font-size="9" fill="#98102A">write</text>
@@ -219,14 +215,14 @@
 
     <!-- Feedback loop -->
     <path d="M1180,180 C 1198,180 1198,445 1100,445 L 470,445 C 420,445 400,330 398,262" fill="none" stroke="#98102A" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#a)"/>
-    <text x="560" y="440" font-size="10.5" fill="#98102A">closed loop: seller_actions → Lakebase catalog in UC → silver → "did acting on the AI advice save the campaign?"</text>
+    <text x="560" y="440" font-size="10.5" fill="#98102A">closed loop: seller_actions → Lakebase change data feed → Delta in UC → "did acting on the AI advice save the campaign?"</text>
 
     <!-- UC band -->
     <rect x="20" y="462" width="1160" height="86" rx="10" fill="#00A972" opacity=".10" stroke="#00A972"/>
     <text x="34" y="486" font-size="14" font-weight="700" fill="#00734D">UNITY CATALOG: cedip_febar_catalog</text>
     <text x="34" y="507" font-size="11.5" fill="#1B3139">Schemas: raw · bronze · silver · gold · ml · ops  |  Account-level groups (sellers by region, leadership, data eng) + service principals for the job and the app</text>
     <text x="34" y="525" font-size="11.5" fill="#1B3139">Row filter: sellers see their region only  |  Column masks + governed tags on brand contact PII  |  Comments on every table/column (also feeds Genie)  |  Lineage across pipeline → model → Lakebase → app</text>
-    <text x="34" y="542" font-size="11.5" fill="#1B3139">Model registry (UC) · Lakebase registered as a UC catalog · audit via system tables</text>
+    <text x="34" y="542" font-size="11.5" fill="#1B3139">Model registry (UC) · Lakebase synced tables registered in UC · Lakebase CDF → Delta · audit via system tables</text>
   </svg>
   <p class="small">Everything runs in the single FE Bar workspace (<code>febar-ws</code>, AWS us-east-2, UC metastore already attached). Account-level identity (groups and service principals) is set up with <code>febar-acnt</code>. No classic clusters: serverless pipelines, jobs, notebooks and SQL warehouse throughout.</p>
 </section>
@@ -291,7 +287,7 @@
       <h3>Generative: notes → structured signal → action</h3>
       <ul>
         <li><b>Batch enrichment (SQL <code>ai_query</code>):</b> each seller note → JSON <code>{blocker_category, sentiment, competitor_mentioned, summary}</code> via <code>responseFormat</code> schema. Runs only on new notes. Results land in <code>gold.note_insights</code> and feed the ML features.</li>
-        <li><b>Quality check:</b> notes are generated from known ground-truth blockers, so extraction accuracy can be measured against the planted truth and logged.</li>
+        <li><b>Quality check:</b> where sellers did tag the CRM <code>Blocker__c</code> picklist, AI agreement is measured. Open campaigns whose blocker exists only in notes are counted.</li>
         <li><b>Interactive (app):</b> "Draft next step" sends Claude the campaign facts, risk drivers and the latest notes. Claude returns a short action plan and a brand-facing email draft. The seller edits it and saves to Lakebase.</li>
         <li><b>Models:</b> Haiku 5.5 for bulk extraction (cost), Sonnet 5.5 for drafting (quality). Both are pay-per-token FM API, already available in the workspace.</li>
       </ul>
@@ -327,7 +323,7 @@
         <li>Lakebase <b>Autoscaling</b> project <code>npm-funnel</code>, smallest compute, scale-to-zero.</li>
         <li><b>Synced tables</b> (triggered mode, refreshed as the last job step): <code>seller_work_queue</code>, <code>campaign_360</code>, <code>jbp_commit_burn</code>.</li>
         <li><b>Native table</b> <code>app.seller_actions</code> (id, campaign_id, seller, action_type, note, ai_draft_used, created_at) for real OLTP writes from the app.</li>
-        <li>Lakebase database <b>registered as a UC catalog</b>, so the pipeline reads <code>seller_actions</code> back into silver. That closes the loop and lets us measure whether acting on a recommendation changed the outcome.</li>
+        <li>Native table replicated to Delta (<code>app_writeback</code> schema) through <b>Lakebase change data feed</b>. That closes the loop and lets us measure whether acting on a recommendation changed the outcome.</li>
       </ul>
       <h3>Genie space: "NorthPeak Media+ Ad Sales Funnel"</h3>
       <ul>
@@ -344,7 +340,7 @@
         <tr><td>Seller work queue</td><td>Lakebase (seller_work_queue, campaign_360) → writes seller_actions</td><td>Ranked at-risk campaigns, risk %, top drivers, AI blocker summary, "Draft next step" (Claude), Acknowledge / Log action</td></tr>
         <tr><td>Ask NorthPeak</td><td>Genie Conversation API</td><td>Chat with generated SQL and result table shown inline</td></tr>
       </table>
-      <p class="small">FastAPI backend with server-rendered HTML and a small JS layer (no React build step). App resources are declared in the bundle: Lakebase database, SQL warehouse, Genie space, serving endpoint. User authorization (OBO) is on, so Genie and SQL calls run as the signed-in user and the UC row filters apply.</p>
+      <p class="small">Built with apx: FastAPI backend with typed routes, and a React + Tailwind/shadcn frontend with generated query hooks. App resources are declared in the bundle: Lakebase database, SQL warehouse, Genie space, serving endpoint. User authorization (OBO) is on, so Genie and SQL calls run as the signed-in user and the UC row filters apply.</p>
     </div>
   </div>
 </section>
@@ -353,7 +349,7 @@
 <section id="ops">
   <h2><span class="num">9</span>Orchestration &amp; deployment</h2>
   <ul>
-    <li><b>Databricks Asset Bundle</b> (<code>databricks.yml</code>) declares the pipeline, the job, the app and its resources. <code>databricks bundle deploy -t dev</code> stands up the whole build from the repo.</li>
+    <li><b>Declarative Automation Bundle</b> (<code>databricks.yml</code>) declares schemas, the volume, the pipeline, the job, the Lakebase project and synced tables, the Genie space and the app. <code>databricks bundle deploy -t dev</code> stands up the whole build from the repo.</li>
     <li><b>Job DAG</b> <code>npm_funnel_e2e</code>: <code>generate_data</code> → <code>ingest_pipeline</code> → <code>apply_governance</code> → <code>genai_enrich_notes</code> → <code>build_features</code> → <code>train_model</code> (weekly; skipped on daily runs) → <code>score_campaigns</code> → <code>refresh_gold_queue</code> → <code>sync_lakebase</code> → <code>collect_evidence</code>.</li>
     <li>One-off setup scripts run with the CLI or SDK: account groups and SPs (<code>febar-acnt</code>), Lakebase project, Genie space, app deploy.</li>
     <li><b>Cost guardrails:</b> all serverless, Lakebase scale-to-zero, smallest SQL warehouse with auto-stop, no always-on model endpoint. Expected total build cost is in the tens of dollars.</li>
@@ -370,7 +366,7 @@
     <tr><td><code>evidence/02_lakeflow_pipeline.md</code></td><td>Pipeline update IDs, rows written per flow, expectation pass/fail counts from the event log, backfill vs. increment run</td></tr>
     <tr><td><code>evidence/03_unity_catalog.md</code></td><td>SHOW GRANTS, filter and mask DDL, admin vs. seller query results, tags, lineage API JSON</td></tr>
     <tr><td><code>evidence/04_ml.md</code></td><td>MLflow run IDs, metrics (AUC, PR-AUC, lift, calibration), feature importance, UC model version and alias, back-test $</td></tr>
-    <tr><td><code>evidence/05_genai.md</code></td><td>Real <code>ai_query</code> outputs, extraction accuracy vs. planted truth, sample Claude drafts</td></tr>
+    <tr><td><code>evidence/05_genai.md</code></td><td>Real <code>ai_query</code> outputs, agreement with seller-tagged blockers, sample Claude drafts</td></tr>
     <tr><td><code>evidence/06_lakebase.md</code></td><td>Project and endpoint state, synced-table status, psql query output, write-back round trip (app → PG → UC)</td></tr>
     <tr><td><code>evidence/07_genie.md</code></td><td>Each benchmark question → generated SQL → result rows (via Conversation API)</td></tr>
     <tr><td><code>evidence/08_app.md</code></td><td>Bundle deploy log, app status, live HTTP responses from app API routes, app log excerpt</td></tr>
@@ -385,16 +381,16 @@
   <table>
     <tr><th style="width:240px">Decision</th><th>Why</th><th style="width:300px">What we gave up / when to revisit</th></tr>
     <tr><td>Retail media ad-sales funnel (vs. Pro/B2B sales or e-com checkout funnel)</td><td>Highest-margin growth line for retailers. Commit → campaign → spend mirrors the Opportunity → UCO → consumption pattern exactly. Named in the Retail outcome map.</td><td>Pro/B2B contractor sales is a valid alternative, with less margin leverage and a weaker story.</td></tr>
-    <tr><td>Files in a UC Volume + Auto Loader (vs. Lakeflow Connect Salesforce connector)</td><td>Data must be synthetic. The files are shaped like a CRM export, so production only swaps the bronze source.</td><td>Doesn't demo the managed connector. That's named as the production path.</td></tr>
+    <tr><td>Files in a UC Volume + Auto Loader (vs. Lakeflow Connect Salesforce connector)</td><td>Files keep Salesforce Bulk API field names and incremental <code>SystemModstamp</code> semantics, so production only swaps the bronze source.</td><td>Doesn't demo the managed connector. That's named as the production path.</td></tr>
     <tr><td>Declarative pipeline (vs. hand-written notebooks)</td><td>Incremental by default, expectations give DQ metrics as evidence, <code>AUTO CDC</code> gives SCD2 stage history in a few lines, lineage for free.</td><td>Less control over physical layout. Fine at this scale.</td></tr>
     <tr><td>Nightly batch scoring (vs. real-time model serving)</td><td>Stages change a few times a week, and sellers plan daily. Batch costs about $0 when idle and keeps scores consistent across app and Genie.</td><td>No "what-if" scoring in the app. Add a serverless endpoint if sellers ask for it.</td></tr>
     <tr><td>LightGBM + SHAP (vs. AutoML / deep models)</td><td>Tabular data, strong baseline, explainable drivers that sellers trust.</td><td>Might leave a little accuracy behind. A logistic baseline is kept for honesty.</td></tr>
-    <tr><td>GenAI as batch <code>ai_query</code> + one interactive call (vs. a full autonomous agent)</td><td>Deterministic structured output, cost control, measurable accuracy against planted truth. The human stays in the loop for brand-facing emails.</td><td>Less "agentic" wow. A tool-calling agent could come in phase 2.</td></tr>
+    <tr><td>GenAI as batch <code>ai_query</code> + one interactive call (vs. a full autonomous agent)</td><td>Deterministic structured output, cost control, measurable agreement with CRM-tagged blockers. The human stays in the loop for brand-facing emails.</td><td>Less "agentic" wow. A tool-calling agent could come in phase 2.</td></tr>
     <tr><td>Lakebase for app serving (vs. app querying the SQL warehouse)</td><td>Millisecond reads, high concurrency, and real transactional writes for seller actions. The warehouse stays for analytics and Genie.</td><td>Another store to sync. Synced tables keep that managed, with no custom ETL.</td></tr>
     <tr><td>Lakebase Autoscaling (vs. provisioned instance)</td><td>Scale-to-zero and branching. Right for spiky, business-hours seller traffic.</td><td>Cold start of a few seconds after idle.</td></tr>
     <tr><td>Metric view under Genie and the app</td><td>One governed KPI definition, so Genie answers match the cockpit.</td><td>Slightly more upfront modeling.</td></tr>
-    <tr><td>FastAPI + light HTML (vs. Streamlit/Dash)</td><td>Full control of UX, clean REST endpoints that are easy to log as evidence, and OBO auth.</td><td>More code than Streamlit.</td></tr>
-    <tr><td>Synthetic data with planted signals</td><td>No customer data, ever. Planted effects make it possible to check that each layer rediscovers the truth.</td><td>Insights are designed, not discovered. We say so openly in the deck.</td></tr>
+    <tr><td>apx: React + Tailwind/shadcn + FastAPI (vs. Streamlit/Dash)</td><td>Typed API that generates React hooks. Production-grade UX and performance. OBO auth.</td><td>More code than Streamlit.</td></tr>
+    
   </table>
 </section>
 
@@ -404,7 +400,7 @@
   <table>
     <tr><th>#</th><th>Phase</th><th>Output</th><th>Est.</th></tr>
     <tr><td>0</td><td>Repo + bundle skeleton, account groups and SPs, schemas, volume</td><td>git repo, <code>databricks.yml</code>, identity setup log</td><td>0.5 h</td></tr>
-    <tr><td>1</td><td>Synthetic generator with planted signals</td><td>raw files, generation evidence</td><td>1 h</td></tr>
+    <tr><td>1</td><td>Salesforce + ad platform extracts (backfill + daily increments)</td><td>raw files, landing evidence</td><td>1 h</td></tr>
     <tr><td>2</td><td>Lakeflow pipeline bronze → gold + metric view</td><td>pipeline, DQ evidence</td><td>1.5 h</td></tr>
     <tr><td>3</td><td>UC governance (filters, masks, tags, grants)</td><td>SQL + evidence</td><td>0.5 h</td></tr>
     <tr><td>4</td><td>GenAI enrichment + ML training, scoring and back-test</td><td>model @champion, scores, evidence</td><td>1.5 h</td></tr>
@@ -417,15 +413,16 @@
 
 <!-- 13 QUESTIONS -->
 <section id="questions">
-  <h2><span class="num">13</span>Where I'd like your input</h2>
-  <div class="q"><b>Q1 Problem framing.</b> Retail media ad-sales funnel (recommended) or the alternative: NorthPeak Pro, B2B sales to contractors and businesses (account → quote → order)?</div>
-  <div class="q"><b>Q2 GitHub.</b> Which account or org should host the public repo, and what name? Suggestion: <code>northpeak-media-funnel-intelligence</code>. I won't push anything without your go-ahead.</div>
-  <div class="q"><b>Q3 App stack.</b> FastAPI + light HTML/JS (recommended), or React, or Streamlit?</div>
-  <div class="q"><b>Q4 Scope knobs.</b> Anything to add or cut? For example, an AI/BI dashboard alongside the app, a real-time model endpoint for what-if, or a tool-calling agent instead of single-shot drafting.</div>
-  <div class="q"><b>Q5 Value assumptions.</b> Are you happy with $2.0B committed JBP and a 81% baseline realization for NorthPeak Media+, or do you want different anchors for the deck?</div>
+  <h2><span class="num">13</span>Decisions taken in architecture review</h2>
+  <ul>
+    <li>Retail media ad-sales funnel confirmed as the customer problem; raw data shaped as Salesforce extracts ("from SFDC raw to business value").</li>
+    <li>App stack: apx (React + Tailwind/shadcn + FastAPI) for performance and scalability.</li>
+    <li>Repository: public GitHub under CEDipEngineering.</li>
+    <li>Lakebase write-back returns to the lakehouse through change data feed (no extra UC catalog needed on the shared metastore).</li>
+  </ul>
 </section>
 
 </main>
-<footer>NorthPeak Retail is a fictional customer. All data in this build is synthetic. Salesforce was read-only and used for structure only; no records were copied.</footer>
+<footer>NorthPeak Media+ · Funnel Command Center · built on the Databricks Data Intelligence Platform (AWS)</footer>
 </body>
 </html>

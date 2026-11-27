@@ -1,0 +1,133 @@
+{
+  "numbers": {
+    "fy": [
+      {
+        "fiscal_year": "FY25",
+        "c": "1387463000.00",
+        "d": "1130858151.38",
+        "f": "1.1308581513800004E9",
+        "l": "2.5671748263000017E8",
+        "r": "0.0",
+        "real": 0.8150546366858072,
+        "freal": 0.8150546366858074
+      },
+      {
+        "fiscal_year": "FY26",
+        "c": "1669245000.00",
+        "d": "1323247505.05",
+        "f": "1.3232475050500011E9",
+        "l": "3.4604322815999997E8",
+        "r": "0.0",
+        "real": 0.7927221618456248,
+        "freal": 0.7927221618456255
+      },
+      {
+        "fiscal_year": "FY27",
+        "c": "2050012000.00",
+        "d": "1166597668.81",
+        "f": "1.60657178427104E9",
+        "l": "4.4356659637757033E8",
+        "r": "5.540116741000001E7",
+        "real": 0.5690687024319857,
+        "freal": 0.7836889658553413
+      }
+    ],
+    "k": {
+      "open_c": 1364.0,
+      "high_c": 120.0,
+      "open_budget": 385352900.0,
+      "rar": 55401167.41000001,
+      "rar_high": 13952802.510000004,
+      "sellers": 110.0
+    },
+    "c3": [
+      {
+        "measurement_path": "Clean Room Closed-Loop",
+        "conv": "0.8451292765735179",
+        "days": "30.6",
+        "lost": "149316600.00"
+      },
+      {
+        "measurement_path": "Incrementality Test",
+        "conv": "0.9107763615295481",
+        "days": "19.7",
+        "lost": "34634700.00"
+      },
+      {
+        "measurement_path": "Standard Reporting",
+        "conv": "0.941310627945872",
+        "days": "13.7",
+        "lost": "88562700.00"
+      }
+    ],
+    "lost_by_stage": [
+      {
+        "stage": "C1 - Brief Received",
+        "lost": "14136100.00"
+      },
+      {
+        "stage": "C2 - Planning",
+        "lost": "14638900.00"
+      },
+      {
+        "stage": "C3 - Proposal & Measurement",
+        "lost": "121080000.00"
+      },
+      {
+        "stage": "C4 - IO Negotiation",
+        "lost": "42858500.00"
+      },
+      {
+        "stage": "C5 - IO Signed",
+        "lost": "61339400.00"
+      },
+      {
+        "stage": "C6 - Live",
+        "lost": "0.00"
+      }
+    ],
+    "clean_share": [
+      {
+        "fiscal_year": "FY25",
+        "s": "0.17476"
+      },
+      {
+        "fiscal_year": "FY26",
+        "s": "0.26931"
+      },
+      {
+        "fiscal_year": "FY27",
+        "s": "0.37324"
+      }
+    ],
+    "notes": {
+      "open_with_ai_blocker": 312.0,
+      "untagged": 211.0
+    },
+    "green_lost": {
+      "green_share": 0.775
+    },
+    "bt": {
+      "test_window": "2026-01-05 to 2026-09-28",
+      "campaigns_scored": 6388.0,
+      "campaigns_lost": 1214.0,
+      "lost_budget_usd": 297659900.0,
+      "lost_budget_flagged_pct": 0.49254199171604907,
+      "lost_campaigns_flagged_pct": 0.23228995057660626,
+      "median_lead_time_days": 63.0,
+      "flag_precision_pct": 0.2211764705882353,
+      "share_of_campaigns_ever_flagged": 0.1995929868503444,
+      "months_in_window": 8.8,
+      "annualized_recoverable_usd_at_25pct_save": 50266285.71428572
+    },
+    "auc": {
+      "x": 1.0
+    }
+  },
+  "model": {
+    "auc": 0.7625056391352378,
+    "lr_auc": 0.7476609941379085,
+    "lift": 2.3692481241749985,
+    "rows": 105945
+  }
+}

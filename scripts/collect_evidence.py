@@ -37,6 +37,21 @@ def write(name, title, parts):
     print("wrote", EV / name)
 
 
+def fq(t):
+    return ".".join(x for x in (t.get("catalog_name"), t.get("schema_name"), t.get("name")) if x)
+
+
+def lineage_md(table):
+    lin = W.api_client.do("GET", "/api/2.0/lineage-tracking/table-lineage",
+                          query={"table_name": table, "include_entity_lineage": "true"})
+    ups = sorted({fq(u["tableInfo"]) for u in lin.get("upstreams", []) if u.get("tableInfo")})
+    downs = sorted({fq(d["tableInfo"]) for d in lin.get("downstreams", []) if d.get("tableInfo")})
+    nbs = sorted({str(n.get("notebook_id")) for u in lin.get("upstreams", []) for n in u.get("notebookInfos", [])})
+    pipes = sorted({p.get("pipeline_id", "") for u in lin.get("upstreams", []) for p in u.get("pipelineInfos", []) if isinstance(p, dict)})
+    return (f"**`{table}`**\n\n- upstream tables: {', '.join(ups) or '-'}\n- downstream tables: {', '.join(downs) or '-'}\n"
+            + (f"- produced by notebooks: {', '.join(nbs)}\n" if nbs else "") + (f"- produced by pipelines: {', '.join(pipes)}\n" if pipes else ""))
+
+
 def find_pipeline(name="npm-sfdc-to-gold"):
     return next(p for p in W.pipelines.list_pipelines(filter=f"name LIKE '{name}'"))
 
@@ -143,16 +158,9 @@ SELECT schema_name, table_name, column_name, tag_name, tag_value FROM informatio
 WHERE catalog_name = '{CATALOG}' ORDER BY 1, 2, 3"""))
     parts.append(sql_block("Masking check, as the builder (member of data engineering: sees clear values)",
                            "SELECT contact_id, email, phone FROM gold.dim_contact ORDER BY contact_id LIMIT 3"))
-    lin = W.api_client.do("GET", "/api/2.0/lineage-tracking/table-lineage",
-                          query={"table_name": f"{CATALOG}.serving.seller_work_queue", "include_entity_lineage": "true"})
-    ups = [u.get("tableInfo", {}).get("name") for u in lin.get("upstreams", []) if u.get("tableInfo")]
-    downs = [d.get("tableInfo", {}).get("name") for d in lin.get("downstreams", []) if d.get("tableInfo")]
-    parts.append("### Lineage (Unity Catalog lineage API) for `serving.seller_work_queue`\n\n"
-                 f"- upstream: {', '.join(sorted(set(filter(None, ups)))) or '-'}\n- downstream: {', '.join(sorted(set(filter(None, downs)))) or '-'}\n")
-    lin2 = W.api_client.do("GET", "/api/2.0/lineage-tracking/table-lineage",
-                           query={"table_name": f"{CATALOG}.gold.campaign_360", "include_entity_lineage": "true"})
-    ups2 = [u.get("tableInfo", {}).get("name") for u in lin2.get("upstreams", []) if u.get("tableInfo")]
-    parts.append(f"- `gold.campaign_360` upstream: {', '.join(sorted(set(filter(None, ups2))))}\n")
+    parts.append("### Lineage (Unity Catalog lineage API): Salesforce extract → app serving table\n\n" + "\n".join(
+        lineage_md(f"{CATALOG}.{t}") for t in ("serving.seller_work_queue", "gold.campaign_360", "gold.fct_campaign",
+                                               "silver.sfdc_media_campaign", "bronze.sfdc_media_campaign")))
     rls = EV / "_row_filter_as_seller.md"
     if rls.exists():
         parts.append(rls.read_text())
@@ -181,7 +189,9 @@ def ml():
     champ = c.get_model_version_by_alias(name, "champion")
     vl = ["| version | run_id | status | aliases | description |", "|---|---|---|---|---|"]
     for v in sorted(vers, key=lambda v: int(v.version)):
-        vl.append(f"| {v.version} | {v.run_id} | {v.status} | {', '.join(v.aliases or [])} | {v.description or ''} |")
+        full = c.get_model_version(name, v.version)
+        aliases = ", ".join(full.aliases) if isinstance(full.aliases, (list, tuple)) else ("champion" if str(v.version) == str(champ.version) else "")
+        vl.append(f"| {v.version} | {v.run_id} | {v.status} | {aliases} | {full.description or ''} |")
     parts.append(f"## Unity Catalog registered model `{name}` (champion = v{champ.version})\n\n" + "\n".join(vl) + "\n")
     gbm = next(r for r in runs if r.info.run_name == "lightgbm")
     try:
@@ -285,7 +295,7 @@ FROM app.seller_actions ORDER BY created_at DESC LIMIT 8"""),
         parts.append(f"### {title}\n\n```sql\n{q}\n```\n\n_{ms:.0f} ms round trip from the collector (includes network)_\n\n" + to_md(cols, [list(r) for r in rows]) + "\n")
     try:
         parts.append(sql_block("Closed loop: seller actions replicated back to Unity Catalog (Lakebase change data feed → Delta)",
-                               "SELECT * FROM app_writeback.seller_actions ORDER BY created_at DESC LIMIT 8"))
+                               "SELECT _pg_change_type, _pg_lsn, _timestamp AS replicated_at, created_at, actor_email, action_type, advertiser_name, ai_draft_used, round(revenue_at_risk_at_action) AS at_risk FROM app_writeback.lb_seller_actions_history ORDER BY created_at DESC LIMIT 8"))
     except Exception as e:
         parts.append(f"_UC replica not available yet: {str(e)[:200]}_\n")
     write("06_lakebase.md", "Lakebase: operational serving (synced tables + transactional write-back)", parts)

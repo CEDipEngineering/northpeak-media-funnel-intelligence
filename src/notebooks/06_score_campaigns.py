@@ -10,7 +10,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -q lightgbm==4.6.0 shap==0.48.0
+# MAGIC %pip install -q lightgbm==4.6.0 shap==0.48.0 "mlflow[databricks]>=3.1"
 # MAGIC %restart_python
 
 # COMMAND ----------
@@ -30,7 +30,7 @@ model = mlflow.pyfunc.load_model(f"models:/{MODEL_NAME}@champion").unwrap_python
 print("champion version", champ.version)
 
 feats = spark.table(f"{CATALOG}.ml.campaign_snapshot_features").filter("is_scoring").toPandas()
-feats["log_budget"] = np.log1p(feats.planned_budget)
+feats["log_budget"] = np.log1p(feats.planned_budget.astype(float))
 p = model.predict(None, feats)
 sv, X = model.explain(feats)
 FEATURES = list(X.columns)
@@ -73,7 +73,9 @@ def describe(f, r):
     if f == "days_to_quarter_end":
         return f"{int(v)} days to fiscal quarter end"
     if f == "stage_order":
-        return f"Still at {STAGE[int(v)]}"
+        dtf = r.days_to_flight_start
+        return (f"Still at {STAGE[int(v)]} with flight starting in {int(dtf)} days" if dtf >= 0
+                else f"Still at {STAGE[int(v)]}, planned flight start already passed")
     if f == "campaign_age_days":
         return f"Brief opened {v:.0f} days ago"
     if f == "log_budget":
@@ -106,6 +108,7 @@ scored = pd.DataFrame(rows)
 
 hist = spark.sql(f"""SELECT avg(CASE WHEN stage_outcome = 'Advanced' THEN 1.0 ELSE 0.0 END) AS r
                      FROM {CATALOG}.gold.fct_campaign_stage WHERE stage_order = 5 AND stage_outcome <> 'Open'""").first().r
+hist = float(hist)
 c5 = spark.sql(f"""
   SELECT c.campaign_id, c.days_in_current_stage, c.flight_start, c.creative_status,
          coalesce(n.blocker_category, 'None') AS blocker
@@ -131,7 +134,7 @@ spark.sql(f"""
 CREATE OR REPLACE TABLE {CATALOG}.gold.campaign_risk_score
 COMMENT 'Latest risk score for every open media campaign: probability to reach IO signed (C1-C4: champion LightGBM, 60-day horizon; C5: historical launch rate), risk tier and plain-English SHAP drivers.'
 AS SELECT s.campaign_id, s.stage_order, round(s.p_advance, 4) AS p_advance, round(1 - s.p_advance, 4) AS risk_score,
-          CASE WHEN 1 - s.p_advance >= 0.55 THEN 'High' WHEN 1 - s.p_advance >= 0.30 THEN 'Medium' ELSE 'Low' END AS risk_tier,
+          CASE WHEN 1 - s.p_advance >= 0.45 THEN 'High' WHEN 1 - s.p_advance >= 0.22 THEN 'Medium' ELSE 'Low' END AS risk_tier,
           s.driver_1, s.driver_2, s.driver_3, s.protective_factor,
           '{champ.version}' AS model_version, current_timestamp() AS scored_at
 FROM scored s""")

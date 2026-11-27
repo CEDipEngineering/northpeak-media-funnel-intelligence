@@ -39,7 +39,10 @@ def build(c: str) -> dict:
         "Leakage = committed dollars not delivered. Revenue at risk = open campaign budget x model risk_score (the recoverable part).\n"
         "Prefer the metric views (MEASURE(...) syntax) for KPI rollups; use campaign_360 for campaign-level lists and drivers; use note_insights for blocker and sentiment questions. "
         "risk_tier is High / Medium / Low. Show money in $M with one decimal and rates as percentages. "
-        "When listing campaigns or JBPs, include advertiser_name and seller_name and sort by revenue_at_risk descending unless asked otherwise."
+        "When listing campaigns or JBPs, include advertiser_name and seller_name and sort by revenue_at_risk descending unless asked otherwise.\n"
+        "Amounts are US dollars. Committed totals per fiscal year are in the billions (e.g. 2050012000 = $2.05B): format large numbers as $B or $M correctly.\n"
+        "'Right now', 'currently', 'open' and 'at risk' refer to the latest data snapshot: use status = 'Open' in campaign_360 or fiscal_year = 'FY27' in jbp_commit_forecast. Do not ask for a time period.\n"
+        "Unplanned commitment = the unplanned_commitment column / measure (committed dollars minus budget planned in active, non-lost campaigns). Do not recompute it from planned_budget_total."
     )
     examples = [
         ("What is our forecast commit realization for FY27 by category?", f"""
@@ -69,6 +72,17 @@ FROM {g}.campaign_360
 WHERE status = 'Open'
 ORDER BY revenue_at_risk DESC
 LIMIT 10"""),
+        ("Which 10 JBPs have the most revenue at risk right now?", f"""
+SELECT advertiser_name, jbp_name, seller_name, sales_region, committed_amount, forecast_realization,
+       revenue_at_risk_open, high_risk_campaigns
+FROM {g}.jbp_commit_forecast
+WHERE fiscal_year = 'FY27'
+ORDER BY revenue_at_risk_open DESC
+LIMIT 10"""),
+        ("How much FY27 committed money is not yet planned into any active campaign?", f"""
+SELECT MEASURE(unplanned_commitment) AS unplanned_commitment, MEASURE(committed_amount) AS committed_amount
+FROM {g}.mv_commit_realization
+WHERE fiscal_year = 'FY27'"""),
         ("Which blockers show up most in notes for high-risk open campaigns?", f"""
 SELECT ai_blocker, count(*) AS campaigns, sum(revenue_at_risk) AS revenue_at_risk
 FROM {g}.campaign_360

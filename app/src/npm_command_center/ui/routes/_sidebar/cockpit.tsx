@@ -93,7 +93,7 @@ function Funnel() {
       <BarChart data={rows} margin={{ left: 0, right: 10, top: 10 }}>
         <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
         <XAxis dataKey="stage" tick={{ fontSize: 11 }} />
-        <YAxis domain={[60, 100]} tickFormatter={(v) => `${v}%`} width={44} />
+        <YAxis domain={[60, 100]} tickFormatter={(v) => `${v}%`} width={52} />
         <Tooltip formatter={(v: number) => `${v}%`} />
         <Legend />
         <Bar dataKey="Standard Reporting" fill={COLORS.green} />

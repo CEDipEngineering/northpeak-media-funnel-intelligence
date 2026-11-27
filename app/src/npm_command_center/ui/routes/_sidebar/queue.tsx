@@ -168,7 +168,7 @@ function CampaignDetail({ id }: { id: string }) {
         <Fact label="Flight" value={`${c.flight_start ?? "–"} → ${c.flight_end ?? "–"}`} />
         <Fact label="Ad product" value={c.ad_product} />
         <Fact label="Measurement" value={c.measurement_path} />
-        <Fact label="Last activity" value={`${days(c.days_since_last_activity)} ago · ${c.activities_14d ?? 0} in 14d`} />
+        <Fact label="Last activity" value={c.days_since_last_activity == null ? "None logged yet" : `${days(c.days_since_last_activity)} ago · ${c.activities_14d ?? 0} in 14d`} />
         <Fact label="CRM health (seller)" value={c.seller_health ?? "–"} />
       </div>
       <Separator />
@@ -219,7 +219,7 @@ function CampaignDetail({ id }: { id: string }) {
           <Button size="sm" onClick={() => act("next_step_logged")} disabled={actM.isPending || !note}>
             <NotebookPen className="h-4 w-4 mr-1" /> Log next step
           </Button>
-          <Button size="sm" variant="destructive" onClick={() => act("escalated")} disabled={actM.isPending}>
+          <Button size="sm" variant="outline" className="border-[#FF3621] text-[#C42A17] hover:bg-[#FF3621]/10" onClick={() => act("escalated")} disabled={actM.isPending}>
             <Flag className="h-4 w-4 mr-1" /> Escalate to Deal Desk
           </Button>
         </div>

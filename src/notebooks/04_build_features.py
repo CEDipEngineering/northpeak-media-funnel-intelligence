@@ -100,7 +100,7 @@ SELECT
   coalesce(sl.seller_open_campaigns, 0) AS seller_open_campaigns, s.tenure_years AS seller_tenure_years,
   coalesce(h.advertiser_win_rate_hist, 0.8) AS advertiser_win_rate_hist, coalesce(h.advertiser_losses_hist, 0) AS advertiser_losses_hist,
   -- label: reached IO Signed within 60 days of the snapshot
-  CAST(co.io_signed_at > o.snapshot_ts AND co.io_signed_at <= o.snapshot_ts + INTERVAL 60 DAYS AS INT) AS label_advance_60d,
+  coalesce(CAST(co.io_signed_at > o.snapshot_ts AND co.io_signed_at <= o.snapshot_ts + INTERVAL 60 DAYS AS INT), 0) AS label_advance_60d,
   (o.snapshot_ts + INTERVAL 60 DAYS <= TIMESTAMP'{as_of}') AS label_available,
   co.lost_at, co.io_signed_at
 FROM open_pre_io o

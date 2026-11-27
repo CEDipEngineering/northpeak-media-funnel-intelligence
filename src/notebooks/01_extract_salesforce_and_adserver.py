@@ -470,7 +470,7 @@ def simulate_campaign(opp, budget, created, intended_start, depth=0):
         if reason == "Brand deprioritized" and engagement < -0.8:
             reason = "No response from brand"
     rec = dict(Id=sfid("a1N", mid), Opportunity__c=opp.Id, Account__c=opp.AccountId, OwnerId=opp.OwnerId,
-               Name=f"{a['Name'].split(' ')[0]} {THEMES[rng.integers(len(THEMES))].title()} {product} FY{fy % 100}",
+               Name=f"{a['Name'].split(' ')[0]} {' '.join(w[:1].upper() + w[1:] for w in THEMES[rng.integers(len(THEMES))].split(' '))} {product} FY{fy % 100}",
                Ad_Product__c=product, Measurement_Path__c=mpath, Primary_Competitor__c=competitor,
                Planned_Budget__c=float(round(budget, -2)), Flight_Start__c=intended_start,
                Flight_End__c=planned_end, Event_Anchored__c=anchored, Lost_Reason__c=reason,

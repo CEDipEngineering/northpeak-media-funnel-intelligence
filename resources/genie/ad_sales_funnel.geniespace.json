@@ -73,11 +73,25 @@
       {
         "id": "cbde2df6a7c89370edc449dc5705d30c",
         "content": [
-          "You answer questions for NorthPeak Media+ (the retail media network of NorthPeak Retail) sales leaders and sellers about the ad sales funnel: JBP commitments from CPG brands, the media campaigns that realize them, and delivered spend.\nGlossary: JBP = Joint Business Plan, an annual ad spend commitment by a brand (Salesforce Opportunity). Campaign stages: C1 Brief Received, C2 Planning, C3 Proposal & Measurement, C4 IO Negotiation, C5 IO Signed, C6 Live, then Completed or Lost. Open = C1..C5. IO = insertion order (signed contract for a campaign).\nFiscal year runs February to January and is named by the year it ends: FY27 = Feb 2026 - Jan 2027 (current year), FY26 = Feb 2025 - Jan 2026. Always filter fiscal_year with values like 'FY27'. 'This year' means FY27, 'last year' means FY26.\nCommit realization = delivered spend / committed amount. Forecast realization adds live remaining spend and probability-weighted open campaigns. Leakage = committed dollars not delivered. Revenue at risk = open campaign budget x model risk_score (the recoverable part).\nPrefer the metric views (MEASURE(...) syntax) for KPI rollups; use campaign_360 for campaign-level lists and drivers; use note_insights for blocker and sentiment questions. risk_tier is High / Medium / Low. Show money in $M with one decimal and rates as percentages. When listing campaigns or JBPs, include advertiser_name and seller_name and sort by revenue_at_risk descending unless asked otherwise."
+          "You answer questions for NorthPeak Media+ (the retail media network of NorthPeak Retail) sales leaders and sellers about the ad sales funnel: JBP commitments from CPG brands, the media campaigns that realize them, and delivered spend.\nGlossary: JBP = Joint Business Plan, an annual ad spend commitment by a brand (Salesforce Opportunity). Campaign stages: C1 Brief Received, C2 Planning, C3 Proposal & Measurement, C4 IO Negotiation, C5 IO Signed, C6 Live, then Completed or Lost. Open = C1..C5. IO = insertion order (signed contract for a campaign).\nFiscal year runs February to January and is named by the year it ends: FY27 = Feb 2026 - Jan 2027 (current year), FY26 = Feb 2025 - Jan 2026. Always filter fiscal_year with values like 'FY27'. 'This year' means FY27, 'last year' means FY26.\nCommit realization = delivered spend / committed amount. Forecast realization adds live remaining spend and probability-weighted open campaigns. Leakage = committed dollars not delivered. Revenue at risk = open campaign budget x model risk_score (the recoverable part).\nPrefer the metric views (MEASURE(...) syntax) for KPI rollups; use campaign_360 for campaign-level lists and drivers; use note_insights for blocker and sentiment questions. risk_tier is High / Medium / Low. Show money in $M with one decimal and rates as percentages. When listing campaigns or JBPs, include advertiser_name and seller_name and sort by revenue_at_risk descending unless asked otherwise.\nAmounts are US dollars. Committed totals per fiscal year are in the billions (e.g. 2050012000 = $2.05B): format large numbers as $B or $M correctly.\n'Right now', 'currently', 'open' and 'at risk' refer to the latest data snapshot: use status = 'Open' in campaign_360 or fiscal_year = 'FY27' in jbp_commit_forecast. Do not ask for a time period.\nUnplanned commitment = the unplanned_commitment column / measure (committed dollars minus budget planned in active, non-lost campaigns). Do not recompute it from planned_budget_total."
         ]
       }
     ],
     "example_question_sqls": [
+      {
+        "id": "1e19868917173853e3eefbfaff833bd6",
+        "question": [
+          "Which 10 JBPs have the most revenue at risk right now?"
+        ],
+        "sql": [
+          "SELECT advertiser_name, jbp_name, seller_name, sales_region, committed_amount, forecast_realization,\n",
+          "       revenue_at_risk_open, high_risk_campaigns\n",
+          "FROM cedip_febar_catalog.gold.jbp_commit_forecast\n",
+          "WHERE fiscal_year = 'FY27'\n",
+          "ORDER BY revenue_at_risk_open DESC\n",
+          "LIMIT 10"
+        ]
+      },
       {
         "id": "54bc5fd47c6d9cc073edabd06c43c3ec",
         "question": [
@@ -130,6 +144,17 @@
           "WHERE status = 'Open' AND risk_tier = 'High' AND ai_blocker IS NOT NULL\n",
           "GROUP BY ai_blocker\n",
           "ORDER BY revenue_at_risk DESC"
+        ]
+      },
+      {
+        "id": "c2cd328e90cdd6f5b05e4f03ea641c64",
+        "question": [
+          "How much FY27 committed money is not yet planned into any active campaign?"
+        ],
+        "sql": [
+          "SELECT MEASURE(unplanned_commitment) AS unplanned_commitment, MEASURE(committed_amount) AS committed_amount\n",
+          "FROM cedip_febar_catalog.gold.mv_commit_realization\n",
+          "WHERE fiscal_year = 'FY27'"
         ]
       },
       {
