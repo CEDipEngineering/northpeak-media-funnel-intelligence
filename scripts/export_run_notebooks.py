@@ -107,7 +107,12 @@ def main():
         if not t.notebook_task:
             index.append(f"| {t.task_key} | {state} | (not a notebook task) |")
             continue
-        exp = w.jobs.export_run(t.run_id, views_to_export=ViewsToExport.CODE)
+        try:
+            exp = w.jobs.export_run(t.run_id, views_to_export=ViewsToExport.CODE)
+        except Exception as e:  # e.g. task EXCLUDED by a condition: nothing was executed
+            index.append(f"| {t.task_key} | {state} | not executed ({type(e).__name__}) |")
+            print(f"skipped {t.task_key} ({state})")
+            continue
         name = Path(t.notebook_task.notebook_path).name
         nb = decode_model(exp.views[0].content)
         ipynb, md = to_ipynb_and_md(nb, f"{name} (task {t.task_key}, run {t.run_id})")
