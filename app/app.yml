@@ -1,0 +1,12 @@
+command: ["uvicorn", "npm_command_center.backend.app:app", "--workers", "2"]
+env:
+  - name: LAKEBASE_BRANCH
+    value: projects/npm-funnel/branches/production
+  - name: LAKEBASE_SERVING_SCHEMA
+    value: lakebase
+  - name: GENIE_SPACE_ID
+    valueFrom: genie-space
+  - name: LLM_ENDPOINT
+    valueFrom: llm
+  - name: CURRENT_FISCAL_YEAR
+    value: FY27

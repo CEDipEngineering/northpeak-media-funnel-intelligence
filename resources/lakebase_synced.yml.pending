@@ -1,0 +1,46 @@
+resources:
+  postgres_synced_tables:
+    seller_work_queue:
+      synced_table_id: ${var.catalog}.lakebase.seller_work_queue
+      source_table_full_name: ${var.catalog}.serving.seller_work_queue
+      branch: projects/npm-funnel/branches/production
+      postgres_database: databricks_postgres
+      primary_key_columns: [campaign_id]
+      scheduling_policy: SNAPSHOT
+      create_database_objects_if_missing: true
+      new_pipeline_spec:
+        storage_catalog: ${var.catalog}
+        storage_schema: ops
+    jbp_commit_forecast:
+      synced_table_id: ${var.catalog}.lakebase.jbp_commit_forecast
+      source_table_full_name: ${var.catalog}.serving.jbp_commit_forecast
+      branch: projects/npm-funnel/branches/production
+      postgres_database: databricks_postgres
+      primary_key_columns: [jbp_id]
+      scheduling_policy: SNAPSHOT
+      create_database_objects_if_missing: true
+      new_pipeline_spec:
+        storage_catalog: ${var.catalog}
+        storage_schema: ops
+    funnel_summary:
+      synced_table_id: ${var.catalog}.lakebase.funnel_summary
+      source_table_full_name: ${var.catalog}.serving.funnel_summary
+      branch: projects/npm-funnel/branches/production
+      postgres_database: databricks_postgres
+      primary_key_columns: [funnel_key]
+      scheduling_policy: SNAPSHOT
+      create_database_objects_if_missing: true
+      new_pipeline_spec:
+        storage_catalog: ${var.catalog}
+        storage_schema: ops
+    seller_directory:
+      synced_table_id: ${var.catalog}.lakebase.seller_directory
+      source_table_full_name: ${var.catalog}.serving.seller_directory
+      branch: projects/npm-funnel/branches/production
+      postgres_database: databricks_postgres
+      primary_key_columns: [seller_id]
+      scheduling_policy: SNAPSHOT
+      create_database_objects_if_missing: true
+      new_pipeline_spec:
+        storage_catalog: ${var.catalog}
+        storage_schema: ops

@@ -1,0 +1,20 @@
+resources:
+  genie_spaces:
+    ad_sales_funnel:
+      title: NorthPeak Media+ Ad Sales Funnel
+      description: >
+        Ask about JBP commitments, commit realization, funnel conversion, at-risk campaigns, seller notes and blockers
+        for NorthPeak Media+ (retail media). Governed by Unity Catalog. Sellers only see their region.
+      warehouse_id: ${var.warehouse_id}
+      file_path: ./genie/ad_sales_funnel.geniespace.json
+      permissions:
+        - group_name: cedip_npm_media_leadership
+          level: CAN_RUN
+        - group_name: cedip_npm_sellers_east
+          level: CAN_RUN
+        - group_name: cedip_npm_sellers_central
+          level: CAN_RUN
+        - group_name: cedip_npm_sellers_west
+          level: CAN_RUN
+        - group_name: cedip_npm_sellers_canada
+          level: CAN_RUN

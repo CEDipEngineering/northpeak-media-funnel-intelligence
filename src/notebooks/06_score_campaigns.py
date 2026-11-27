@@ -1,0 +1,145 @@
+# Databricks notebook source
+# MAGIC %md
+# MAGIC # 06 · Score open campaigns with the champion model
+# MAGIC
+# MAGIC Scores every open campaign as of today:
+# MAGIC * **C1–C4.** `ml.campaign_advance_model@champion` gives P(IO signed within 60 days), with the top 3 SHAP risk drivers written in plain English.
+# MAGIC * **C5 (IO signed, waiting to launch).** Historical launch rate, cut back when the notes flag creative delays.
+# MAGIC
+# MAGIC Output: `gold.campaign_risk_score`.
+
+# COMMAND ----------
+
+# MAGIC %pip install -q lightgbm==4.6.0 shap==0.48.0
+# MAGIC %restart_python
+
+# COMMAND ----------
+
+dbutils.widgets.text("catalog", "cedip_febar_catalog")
+CATALOG = dbutils.widgets.get("catalog")
+MODEL_NAME = f"{CATALOG}.ml.campaign_advance_model"
+
+import mlflow
+import numpy as np
+import pandas as pd
+from mlflow import MlflowClient
+
+mlflow.set_registry_uri("databricks-uc")
+champ = MlflowClient().get_model_version_by_alias(MODEL_NAME, "champion")
+model = mlflow.pyfunc.load_model(f"models:/{MODEL_NAME}@champion").unwrap_python_model()
+print("champion version", champ.version)
+
+feats = spark.table(f"{CATALOG}.ml.campaign_snapshot_features").filter("is_scoring").toPandas()
+feats["log_budget"] = np.log1p(feats.planned_budget)
+p = model.predict(None, feats)
+sv, X = model.explain(feats)
+FEATURES = list(X.columns)
+STAGE = {1: "C1 Brief", 2: "C2 Planning", 3: "C3 Proposal & Measurement", 4: "C4 IO Negotiation"}
+
+# COMMAND ----------
+
+
+def describe(f, r):
+    v = r[f]
+    if f == "days_in_stage":
+        return f"{v:.0f} days in {STAGE[int(r.stage_order)]}"
+    if f == "days_since_last_activity":
+        return f"No seller activity for {v:.0f} days"
+    if f in ("activities_14d", "activities_30d"):
+        return f"Only {int(v)} touchpoints in the last {14 if f.endswith('14d') else 30} days"
+    if f == "meetings_30d":
+        return f"{int(v)} meetings with the brand in 30 days"
+    if f == "measurement_path":
+        return {"Clean Room Closed-Loop": "Clean-room closed-loop measurement not yet agreed",
+                "Incrementality Test": "Incrementality test design pending"}.get(v, "Standard reporting path")
+    if f == "ai_latest_blocker":
+        return f"Notes flag blocker: {v}" if v != "None" else "No blocker mentioned in notes"
+    if f == "ai_blocker_notes":
+        return f"{int(v)} notes mention a blocker"
+    if f == "ai_negative_notes_30d":
+        return f"{int(v)} negative-sentiment notes in 30 days"
+    if f == "ai_last_sentiment":
+        return f"Last interaction sentiment: {v}"
+    if f in ("primary_competitor", "competitor_present", "ai_competitor_mentioned"):
+        return f"Competing offer: {r.primary_competitor}" if r.primary_competitor != "None" else "Competitor mentioned in notes"
+    if f == "seller_open_campaigns":
+        return f"Seller is juggling {int(v)} open campaigns"
+    if f == "advertiser_win_rate_hist":
+        return f"Advertiser historical IO win rate {v:.0%}"
+    if f == "advertiser_losses_hist":
+        return f"Advertiser lost {int(v)} campaigns before"
+    if f == "days_to_flight_start":
+        return f"Flight starts in {int(v)} days" if v >= 0 else f"Planned flight start passed {abs(int(v))} days ago"
+    if f == "days_to_quarter_end":
+        return f"{int(v)} days to fiscal quarter end"
+    if f == "stage_order":
+        return f"Still at {STAGE[int(v)]}"
+    if f == "campaign_age_days":
+        return f"Brief opened {v:.0f} days ago"
+    if f == "log_budget":
+        return f"Budget ${r.planned_budget / 1000:,.0f}k"
+    if f in ("category", "advertiser_tier", "ad_product", "sales_region"):
+        return f"{v} {f.replace('_', ' ')}"
+    if f == "seller_tenure_years":
+        return f"Seller tenure {v:.1f} years"
+    if f == "event_anchored":
+        return "Event-anchored flight (fixed dates)" if v else "Flexible flight dates"
+    return f.replace("_", " ")
+
+
+rows = []
+for i, r in feats.iterrows():
+    contrib = sv[i]
+    order = np.argsort(contrib)  # most negative = pushes toward stalling
+    risk = [describe(FEATURES[j], r) for j in order[:3] if contrib[j] < 0]
+    protect = [describe(FEATURES[j], r) for j in order[::-1][:1] if contrib[j] > 0]
+    rows.append(dict(campaign_id=r.campaign_id, stage_order=int(r.stage_order), p_advance=float(p[i]),
+                     driver_1=risk[0] if len(risk) > 0 else None, driver_2=risk[1] if len(risk) > 1 else None,
+                     driver_3=risk[2] if len(risk) > 2 else None, protective_factor=protect[0] if protect else None))
+scored = pd.DataFrame(rows)
+
+# COMMAND ----------
+
+# MAGIC %md ### C5: signed but not live yet
+
+# COMMAND ----------
+
+hist = spark.sql(f"""SELECT avg(CASE WHEN stage_outcome = 'Advanced' THEN 1.0 ELSE 0.0 END) AS r
+                     FROM {CATALOG}.gold.fct_campaign_stage WHERE stage_order = 5 AND stage_outcome <> 'Open'""").first().r
+c5 = spark.sql(f"""
+  SELECT c.campaign_id, c.days_in_current_stage, c.flight_start, c.creative_status,
+         coalesce(n.blocker_category, 'None') AS blocker
+  FROM {CATALOG}.gold.fct_campaign c
+  LEFT JOIN (SELECT campaign_id, max_by(blocker_category, note_created_at) AS blocker_category
+             FROM {CATALOG}.gold.note_insights WHERE blocker_category <> 'None' GROUP BY 1) n ON n.campaign_id = c.campaign_id
+  WHERE c.stage = 'C5 - IO Signed'""").toPandas()
+c5["p_advance"] = np.where(c5.blocker == "Creative Delays", hist * 0.72, hist)
+c5["stage_order"] = 5
+c5["driver_1"] = np.where(c5.blocker == "Creative Delays", "Notes flag creative delays before launch",
+                          np.where(c5.creative_status != "Ready", f"Creative status not ready", None))
+c5["driver_2"] = None
+c5["driver_3"] = None
+c5["protective_factor"] = "IO already signed"
+scored = pd.concat([scored, c5[scored.columns]], ignore_index=True)
+print(f"historical C5 -> live rate {hist:.3f}; scored {len(scored):,} open campaigns")
+
+# COMMAND ----------
+
+out = spark.createDataFrame(scored)
+out.createOrReplaceTempView("scored")
+spark.sql(f"""
+CREATE OR REPLACE TABLE {CATALOG}.gold.campaign_risk_score
+COMMENT 'Latest risk score for every open media campaign: probability to reach IO signed (C1-C4: champion LightGBM, 60-day horizon; C5: historical launch rate), risk tier and plain-English SHAP drivers.'
+AS SELECT s.campaign_id, s.stage_order, round(s.p_advance, 4) AS p_advance, round(1 - s.p_advance, 4) AS risk_score,
+          CASE WHEN 1 - s.p_advance >= 0.55 THEN 'High' WHEN 1 - s.p_advance >= 0.30 THEN 'Medium' ELSE 'Low' END AS risk_tier,
+          s.driver_1, s.driver_2, s.driver_3, s.protective_factor,
+          '{champ.version}' AS model_version, current_timestamp() AS scored_at
+FROM scored s""")
+display(spark.sql(f"""SELECT risk_tier, count(*) AS campaigns, round(avg(p_advance), 3) AS avg_p_advance
+                      FROM {CATALOG}.gold.campaign_risk_score GROUP BY 1 ORDER BY 2 DESC"""))
+
+# COMMAND ----------
+
+display(spark.sql(f"""SELECT r.campaign_id, c.campaign_name, c.stage, r.risk_score, r.driver_1, r.driver_2, r.driver_3
+                      FROM {CATALOG}.gold.campaign_risk_score r JOIN {CATALOG}.gold.fct_campaign c USING (campaign_id)
+                      ORDER BY r.risk_score * c.planned_budget DESC LIMIT 10"""))

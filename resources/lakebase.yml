@@ -1,0 +1,13 @@
+resources:
+  postgres_projects:
+    npm_funnel:
+      project_id: npm-funnel
+      display_name: NorthPeak Media+ Funnel Command Center
+      pg_version: 17
+      default_endpoint_settings:
+        autoscaling_limit_min_cu: 0.5
+        autoscaling_limit_max_cu: 2
+        suspend_timeout_duration: 600s
+      custom_tags:
+        - key: project
+          value: npm-funnel-intelligence

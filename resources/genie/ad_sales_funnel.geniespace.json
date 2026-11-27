@@ -1,0 +1,241 @@
+{
+  "version": 2,
+  "config": {
+    "sample_questions": [
+      {
+        "id": "1c27567a3ceda63abfa6495e1139eca3",
+        "question": [
+          "What blockers do seller notes mention most this quarter?"
+        ]
+      },
+      {
+        "id": "28d9994643ff389bfd3e8b7da73bcc4a",
+        "question": [
+          "What is our forecast commit realization for FY27 vs FY26?"
+        ]
+      },
+      {
+        "id": "b960154c77aed59d499a98097f6c5704",
+        "question": [
+          "Which sellers have the most high-risk open campaigns?"
+        ]
+      },
+      {
+        "id": "cce4322c1993789acb495db55cb21eea",
+        "question": [
+          "Does clean-room measurement slow campaigns down at the proposal stage?"
+        ]
+      },
+      {
+        "id": "d9e18f7d5a97c74290c5013cd61d150f",
+        "question": [
+          "Which 10 JBPs have the most revenue at risk right now?"
+        ]
+      }
+    ]
+  },
+  "data_sources": {
+    "tables": [
+      {
+        "identifier": "cedip_febar_catalog.gold.campaign_360",
+        "description": [
+          "One row per media campaign with stage, budget, delivery, AI note insight (blocker, sentiment, summary), model risk score, drivers, revenue at risk and recommended action."
+        ]
+      },
+      {
+        "identifier": "cedip_febar_catalog.gold.jbp_commit_forecast",
+        "description": [
+          "One row per won JBP commitment with committed / delivered / forecast / leakage and revenue at risk in open campaigns."
+        ]
+      },
+      {
+        "identifier": "cedip_febar_catalog.gold.mv_campaign_funnel",
+        "description": [
+          "Metric view. Use for stage conversion rates, losses and median days in stage (one row = campaign x stage visited)."
+        ]
+      },
+      {
+        "identifier": "cedip_febar_catalog.gold.mv_commit_realization",
+        "description": [
+          "Metric view. Use for ALL commit realization, committed $, delivered $, forecast and leakage KPIs (one row = one JBP commitment)."
+        ]
+      },
+      {
+        "identifier": "cedip_febar_catalog.gold.note_insights",
+        "description": [
+          "Seller call notes enriched by AI: blocker_category, sentiment, competitor_mentioned, summary (one row = one note)."
+        ]
+      }
+    ]
+  },
+  "instructions": {
+    "text_instructions": [
+      {
+        "id": "cbde2df6a7c89370edc449dc5705d30c",
+        "content": [
+          "You answer questions for NorthPeak Media+ (the retail media network of NorthPeak Retail) sales leaders and sellers about the ad sales funnel: JBP commitments from CPG brands, the media campaigns that realize them, and delivered spend.\nGlossary: JBP = Joint Business Plan, an annual ad spend commitment by a brand (Salesforce Opportunity). Campaign stages: C1 Brief Received, C2 Planning, C3 Proposal & Measurement, C4 IO Negotiation, C5 IO Signed, C6 Live, then Completed or Lost. Open = C1..C5. IO = insertion order (signed contract for a campaign).\nFiscal year runs February to January and is named by the year it ends: FY27 = Feb 2026 - Jan 2027 (current year), FY26 = Feb 2025 - Jan 2026. Always filter fiscal_year with values like 'FY27'. 'This year' means FY27, 'last year' means FY26.\nCommit realization = delivered spend / committed amount. Forecast realization adds live remaining spend and probability-weighted open campaigns. Leakage = committed dollars not delivered. Revenue at risk = open campaign budget x model risk_score (the recoverable part).\nPrefer the metric views (MEASURE(...) syntax) for KPI rollups; use campaign_360 for campaign-level lists and drivers; use note_insights for blocker and sentiment questions. risk_tier is High / Medium / Low. Show money in $M with one decimal and rates as percentages. When listing campaigns or JBPs, include advertiser_name and seller_name and sort by revenue_at_risk descending unless asked otherwise."
+        ]
+      }
+    ],
+    "example_question_sqls": [
+      {
+        "id": "54bc5fd47c6d9cc073edabd06c43c3ec",
+        "question": [
+          "Compare C3 stage conversion between clean room and standard measurement"
+        ],
+        "sql": [
+          "SELECT fiscal_year, measurement_path, MEASURE(stage_conversion_rate) AS conversion_rate,\n",
+          "       MEASURE(median_days_in_stage) AS median_days, MEASURE(budget_lost_in_stage) AS budget_lost\n",
+          "FROM cedip_febar_catalog.gold.mv_campaign_funnel\n",
+          "WHERE stage = 'C3 - Proposal & Measurement'\n",
+          "GROUP BY fiscal_year, measurement_path\n",
+          "ORDER BY fiscal_year, measurement_path"
+        ]
+      },
+      {
+        "id": "795d2c8f1815e7b550ce0b9b1a359cda",
+        "question": [
+          "How has commit realization trended by fiscal year?"
+        ],
+        "sql": [
+          "SELECT fiscal_year, MEASURE(committed_amount) AS committed, MEASURE(delivered_spend) AS delivered,\n",
+          "       MEASURE(commit_realization) AS realization_to_date, MEASURE(forecast_realization) AS forecast_realization\n",
+          "FROM cedip_febar_catalog.gold.mv_commit_realization\n",
+          "GROUP BY fiscal_year\n",
+          "ORDER BY fiscal_year"
+        ]
+      },
+      {
+        "id": "85bb12f54c8d3855b1d9e226efa5466e",
+        "question": [
+          "What is our forecast commit realization for FY27 by category?"
+        ],
+        "sql": [
+          "SELECT category, MEASURE(committed_amount) AS committed, MEASURE(forecast_realization) AS forecast_realization,\n",
+          "       MEASURE(leakage_forecast) AS leakage_forecast\n",
+          "FROM cedip_febar_catalog.gold.mv_commit_realization\n",
+          "WHERE fiscal_year = 'FY27'\n",
+          "GROUP BY category\n",
+          "ORDER BY leakage_forecast DESC"
+        ]
+      },
+      {
+        "id": "a4cf5df54da420167d9fabd1e27a0989",
+        "question": [
+          "Which blockers show up most in notes for high-risk open campaigns?"
+        ],
+        "sql": [
+          "SELECT ai_blocker, count(*) AS campaigns, sum(revenue_at_risk) AS revenue_at_risk\n",
+          "FROM cedip_febar_catalog.gold.campaign_360\n",
+          "WHERE status = 'Open' AND risk_tier = 'High' AND ai_blocker IS NOT NULL\n",
+          "GROUP BY ai_blocker\n",
+          "ORDER BY revenue_at_risk DESC"
+        ]
+      },
+      {
+        "id": "f61bb3cdff922aaef6a3382d9705ea51",
+        "question": [
+          "Top 10 open campaigns by revenue at risk"
+        ],
+        "sql": [
+          "SELECT advertiser_name, campaign_name, seller_name, sales_region, stage, planned_budget, risk_score, revenue_at_risk,\n",
+          "       ai_blocker, driver_1, recommended_action\n",
+          "FROM cedip_febar_catalog.gold.campaign_360\n",
+          "WHERE status = 'Open'\n",
+          "ORDER BY revenue_at_risk DESC\n",
+          "LIMIT 10"
+        ]
+      }
+    ]
+  },
+  "benchmarks": {
+    "questions": [
+      {
+        "id": "1b5a1cfc2d62111c1cb64bb51cb83932",
+        "question": [
+          "What is our forecast commit realization for FY27 by category?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT category, MEASURE(committed_amount) AS committed, MEASURE(forecast_realization) AS forecast_realization,\n",
+              "       MEASURE(leakage_forecast) AS leakage_forecast\n",
+              "FROM cedip_febar_catalog.gold.mv_commit_realization\n",
+              "WHERE fiscal_year = 'FY27'\n",
+              "GROUP BY category\n",
+              "ORDER BY leakage_forecast DESC"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "53b7c481a8b17ad8b575c49d3b8d8308",
+        "question": [
+          "Compare C3 stage conversion between clean room and standard measurement"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT fiscal_year, measurement_path, MEASURE(stage_conversion_rate) AS conversion_rate,\n",
+              "       MEASURE(median_days_in_stage) AS median_days, MEASURE(budget_lost_in_stage) AS budget_lost\n",
+              "FROM cedip_febar_catalog.gold.mv_campaign_funnel\n",
+              "WHERE stage = 'C3 - Proposal & Measurement'\n",
+              "GROUP BY fiscal_year, measurement_path\n",
+              "ORDER BY fiscal_year, measurement_path"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "7c24a1f9446d177dfee4a5c78879eab2",
+        "question": [
+          "What share of open campaigns with an AI-detected blocker have no blocker tagged in Salesforce?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT avg(CASE WHEN seller_tagged_blocker IS NULL THEN 1.0 ELSE 0.0 END) AS share_untagged\n",
+              "FROM cedip_febar_catalog.gold.campaign_360 WHERE status = 'Open' AND ai_blocker IS NOT NULL"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "be4a09cb38778811eef48bb2f15e8fa8",
+        "question": [
+          "How many open campaigns are high risk and how much revenue is at risk?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT count(*) AS high_risk_campaigns, sum(revenue_at_risk) AS revenue_at_risk\n",
+              "FROM cedip_febar_catalog.gold.campaign_360 WHERE status = 'Open' AND risk_tier = 'High'"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "c31469df1263b3cb7983242112d4969d",
+        "question": [
+          "How has commit realization trended by fiscal year?"
+        ],
+        "answer": [
+          {
+            "format": "SQL",
+            "content": [
+              "SELECT fiscal_year, MEASURE(committed_amount) AS committed, MEASURE(delivered_spend) AS delivered,\n",
+              "       MEASURE(commit_realization) AS realization_to_date, MEASURE(forecast_realization) AS forecast_realization\n",
+              "FROM cedip_febar_catalog.gold.mv_commit_realization\n",
+              "GROUP BY fiscal_year\n",
+              "ORDER BY fiscal_year"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

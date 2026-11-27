@@ -1,0 +1,72 @@
+resources:
+  jobs:
+    npm_funnel_e2e:
+      name: npm-funnel-e2e
+      description: >
+        NorthPeak Media+ ad sales funnel, end to end: land Salesforce + ad platform extracts, Lakeflow pipeline to gold,
+        Unity Catalog governance, GenAI note enrichment, ML features / (re)training / scoring, publish gold + serving
+        tables and refresh the Lakebase synced tables behind the Funnel Command Center app.
+      max_concurrent_runs: 1
+      parameters:
+        - name: mode
+          default: increment
+        - name: increment_date
+          default: "2026-11-26"
+        - name: retrain
+          default: "false"
+      tags:
+        project: npm-funnel-intelligence
+      tasks:
+        - task_key: governance_policies
+          notebook_task:
+            notebook_path: ../src/notebooks/02_governance.py
+            base_parameters: {catalog: "${var.catalog}", phase: pre}
+        - task_key: land_extracts
+          notebook_task:
+            notebook_path: ../src/notebooks/01_extract_salesforce_and_adserver.py
+            base_parameters:
+              catalog: ${var.catalog}
+              mode: "{{job.parameters.mode}}"
+              increment_date: "{{job.parameters.increment_date}}"
+        - task_key: ingest_to_gold
+          depends_on: [{task_key: land_extracts}, {task_key: governance_policies}]
+          pipeline_task:
+            pipeline_id: ${resources.pipelines.npm_sfdc_lakehouse.id}
+            full_refresh: false
+        - task_key: governance_grants_tags
+          depends_on: [{task_key: ingest_to_gold}]
+          notebook_task:
+            notebook_path: ../src/notebooks/02_governance.py
+            base_parameters: {catalog: "${var.catalog}", phase: post}
+        - task_key: genai_enrich_notes
+          depends_on: [{task_key: ingest_to_gold}]
+          notebook_task:
+            notebook_path: ../src/notebooks/03_genai_enrich_notes.py
+            base_parameters: {catalog: "${var.catalog}", max_notes: "0"}
+        - task_key: build_features
+          depends_on: [{task_key: genai_enrich_notes}]
+          notebook_task:
+            notebook_path: ../src/notebooks/04_build_features.py
+            base_parameters: {catalog: "${var.catalog}"}
+        - task_key: retrain_requested
+          depends_on: [{task_key: build_features}]
+          condition_task:
+            op: EQUAL_TO
+            left: "{{job.parameters.retrain}}"
+            right: "true"
+        - task_key: train_model
+          depends_on: [{task_key: retrain_requested, outcome: "true"}]
+          notebook_task:
+            notebook_path: ../src/notebooks/05_train_model.py
+            base_parameters: {catalog: "${var.catalog}"}
+        - task_key: score_campaigns
+          depends_on: [{task_key: train_model}, {task_key: build_features}]
+          run_if: NONE_FAILED
+          notebook_task:
+            notebook_path: ../src/notebooks/06_score_campaigns.py
+            base_parameters: {catalog: "${var.catalog}"}
+        - task_key: publish_gold_and_serving
+          depends_on: [{task_key: score_campaigns}, {task_key: governance_grants_tags}]
+          notebook_task:
+            notebook_path: ../src/notebooks/07_publish_gold_and_serving.py
+            base_parameters: {catalog: "${var.catalog}"}

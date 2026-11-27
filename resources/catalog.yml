@@ -1,0 +1,44 @@
+resources:
+  schemas:
+    raw:
+      catalog_name: ${var.catalog}
+      name: raw
+      comment: Landing zone for raw Salesforce Bulk API and ad platform extracts (UC Volume).
+    bronze:
+      catalog_name: ${var.catalog}
+      name: bronze
+      comment: Raw records as ingested by Auto Loader, with file lineage. Source-system field names preserved.
+    silver:
+      catalog_name: ${var.catalog}
+      name: silver
+      comment: Typed, validated, deduplicated current-state (SCD1) and history (SCD2) tables.
+    gold:
+      catalog_name: ${var.catalog}
+      name: gold
+      comment: Business-ready ad sales funnel facts, KPIs, AI scores and metric views (Genie + app).
+    ml:
+      catalog_name: ${var.catalog}
+      name: ml
+      comment: Feature snapshots, registered models, back-test results.
+    ops:
+      catalog_name: ${var.catalog}
+      name: ops
+      comment: Governance mapping tables, UC functions (row filters / masks), run log.
+    serving:
+      catalog_name: ${var.catalog}
+      name: serving
+      comment: App-facing serving tables synced to Lakebase Postgres.
+    lakebase:
+      catalog_name: ${var.catalog}
+      name: lakebase
+      comment: Lakebase synced tables (UC view of the Postgres serving copies used by the app).
+    app_writeback:
+      catalog_name: ${var.catalog}
+      name: app_writeback
+      comment: Seller actions written in the app (Lakebase app schema), replicated to Delta via Lakebase change data feed.
+  volumes:
+    landing:
+      catalog_name: ${var.catalog}
+      schema_name: ${resources.schemas.raw.name}
+      name: landing
+      comment: Raw extracts. sfdc/<Object>/*.csv (Salesforce Bulk API) and adplatform/delivery/*.csv.

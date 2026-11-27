@@ -1,0 +1,20 @@
+resources:
+  pipelines:
+    npm_sfdc_lakehouse:
+      name: npm-sfdc-to-gold
+      catalog: ${var.catalog}
+      schema: ${resources.schemas.bronze.name}
+      serverless: true
+      photon: true
+      channel: CURRENT
+      continuous: false
+      root_path: ../src/pipeline
+      libraries:
+        - file:
+            path: ../src/pipeline/bronze_silver.py
+        - file:
+            path: ../src/pipeline/gold.sql
+      configuration:
+        catalog: ${var.catalog}
+      tags:
+        project: npm-funnel-intelligence
