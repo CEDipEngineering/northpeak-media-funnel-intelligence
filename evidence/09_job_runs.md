@@ -1,8 +1,26 @@
 # Lakeflow Jobs: end-to-end runs
 
-_Collected 2026-11-27 13:19 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 14:05 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 Job **npm-funnel-e2e** (`433773598036188`): one DAG for the whole data journey.
+
+## Run 183143397519947: SUCCESS · 2026-11-27 13:58 UTC · params {'mode': 'increment', 'increment_date': '2026-11-27', 'retrain': 'false'}
+
+https://fe-sandbox-cedip-febar.cloud.databricks.com/?o=7474650286343990#job/433773598036188/run/183143397519947
+
+| task | state | duration (s) |
+|---|---|---|
+| governance_policies | SUCCESS | 31 |
+| land_extracts | SUCCESS | 60 |
+| ingest_to_gold | SUCCESS | 132 |
+| genai_enrich_notes | SUCCESS | 21 |
+| governance_grants_tags | SUCCESS | 28 |
+| build_features | SUCCESS | 23 |
+| retrain_requested | SUCCESS | 1 |
+| train_model | EXCLUDED | 0 |
+| score_campaigns | SUCCESS | 66 |
+| publish_gold_and_serving | SUCCESS | 40 |
+| refresh_lakebase | SUCCESS | 66 |
 
 ## Run 273541374382213: SUCCESS · 2026-11-27 13:06 UTC · params {'mode': 'increment', 'increment_date': '2026-11-27', 'retrain': 'true'}
 

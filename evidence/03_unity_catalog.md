@@ -1,6 +1,6 @@
 # Unity Catalog: governance (row filters, masks, grants, tags, lineage)
 
-_Collected 2026-11-27 13:57 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 14:06 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 ### Policy functions
 
@@ -26,6 +26,15 @@ Deterministic: true
 Data Access:   READS SQL DATA
 Configs:       runtime.databricks.sql.functions.counter_diff.enabled=true
                runtime.databricks.sql.functions.time_bucket.enabled=true
+               spark.connect.cloudfetch.transparent.enabled=true
+               spark.connect.cloudfetch.transparent.prefetchDepth=6
+               spark.connect.inline.result.byteLimit.enabled=true
+               spark.connect.qrc.transparent.enabled=false
+               spark.connect.resultCachingShadowMode.billingMeter.enabled=true
+               spark.connect.session.connectML.enabled=true
+               spark.connect.session.connectML.mlCache.memoryControl.maxModelSize=268435456
+               spark.connect.session.planCache.analyzedPlan.enabled=false
+               spark.connect.session.planCompression.threshold=10485760
                spark.databricks.ai.adaptiveBatch.initialSize=4
                spark.databricks.ai.adaptiveBatch.maxRetries=30
                spark.databricks.ai.adaptiveBatch.partitionJitterEnabled=true
@@ -34,16 +43,7 @@ Configs:       runtime.databricks.sql.functions.counter_diff.enabled=true
                spark.databricks.ai.grpc.sync.retriableStatusCodes=UNAVAILABLE,RESOURCE_EXHAUSTED,DEADLINE_EXCEEDED,ABORTED,CANCELLED
                spark.databricks.docingest.apdfl.sandbox.enabled=false
                spark.databricks.docingest.batchEval.size=8
-               spark.databricks.docingest.contentElementTypes.excluded=
-               spark.databricks.docingest.maxDocumentPages=1000
-               spark.databricks.docingest.pagination.concurrency=1
-               spark.databricks.docingest.pdf.drawFlags=USE_ANNOT_FACES
-               spark.databricks.docingest.stage2.descriptionModel=databricks-gemma-3-12b
-               spark.databricks.docingest.version.default=2.0
-               spark.databricks.sql.ai.hermes.embeddingBatch.enabled=true
-               spark.databricks.sql.ai.partitionProcessor.aimdLimiter.enabled=true
-               spark.databricks.sql.ai.partitionProcessor.aimdLimiter.max=200
- 
+               spark.databr
 ```
 
 ### `ops.mask_email`

@@ -60,14 +60,14 @@ gold.campaign_360 · gold.jbp_commit_forecast  ──► [Genie] space over metr
 | Required stage | Implementation | Code | Execution evidence |
 |---|---|---|---|
 | **Lakeflow**: ingest | Declarative pipeline `npm-sfdc-to-gold` (Python + SQL), Auto Loader, AUTO CDC, expectations. Job `npm-funnel-e2e` (11 tasks, conditional retrain) | [`src/pipeline/`](src/pipeline), [`resources/`](resources) | [`evidence/02_lakeflow_pipeline.md`](evidence/02_lakeflow_pipeline.md), [`evidence/09_job_runs.md`](evidence/09_job_runs.md) |
-| **Unity Catalog**: govern | Account groups and SPs, row filter `ops.region_filter` (data-driven), masks `ops.mask_email/phone`, grants, tags, lineage, metric views | [`src/notebooks/02_governance.py`](src/notebooks/02_governance.py), [`scripts/setup_identity.py`](scripts/setup_identity.py) | [`evidence/01_identity.md`](evidence/01_identity.md), [`evidence/03_unity_catalog.md`](evidence/03_unity_catalog.md) |
+| **Unity Catalog**: govern | Account groups and SPs, row filter `ops.region_filter` (data-driven), masks `ops.mask_email/phone`, grants, tags, lineage, metric views. **Proven with the same SQL as builder vs an East-seller principal** (seller sees East only, PII masked) | [`src/notebooks/02_governance.py`](src/notebooks/02_governance.py), [`scripts/setup_identity.py`](scripts/setup_identity.py) | [`evidence/01_identity.md`](evidence/01_identity.md), [`evidence/03_unity_catalog.md`](evidence/03_unity_catalog.md) |
 | **Lakebase**: serve | Autoscaling project `npm-funnel`, 4 synced tables, native `app.seller_actions`, CDF back to Delta | [`resources/lakebase*.yml`](resources), [`src/notebooks/08_refresh_lakebase.py`](src/notebooks/08_refresh_lakebase.py) | [`evidence/06_lakebase.md`](evidence/06_lakebase.md) |
 | **ML + GenAI**: intelligence | `ai_query` note enrichment. Point-in-time features. LightGBM in MLflow + UC registry. SHAP drivers. Back-test. Claude drafting in app | [`src/notebooks/03`–`07`](src/notebooks) | [`evidence/04_ml.md`](evidence/04_ml.md), [`evidence/05_genai.md`](evidence/05_genai.md) |
 | **Genie**: NL query | Space "NorthPeak Media+ Ad Sales Funnel" (metric views + gold, instructions, example SQL, benchmarks), deployed from the bundle | [`scripts/build_genie_space.py`](scripts/build_genie_space.py), [`resources/genie/`](resources/genie) | [`evidence/07_genie.md`](evidence/07_genie.md) |
 | **Databricks App**: surface | `npm-command-center` (apx: React/Tailwind/shadcn + FastAPI), OBO Genie, Lakebase read/write | [`app/`](app) | [`evidence/08_app.md`](evidence/08_app.md) |
 
 **Executed notebooks with their real outputs** (exported from the job runs, `.ipynb` + readable `.md`):
-[`notebooks_executed/1_initial_backfill`](notebooks_executed/1_initial_backfill) · [`1b_genai_notes_backfill`](notebooks_executed/1b_genai_notes_backfill) · [`2_daily_run_with_retrain`](notebooks_executed/2_daily_run_with_retrain) (all 11 tasks SUCCESS).
+[`notebooks_executed/1_initial_backfill`](notebooks_executed/1_initial_backfill) · [`1b_genai_notes_backfill`](notebooks_executed/1b_genai_notes_backfill) · [`2_daily_run_with_retrain`](notebooks_executed/2_daily_run_with_retrain) (all 11 tasks SUCCESS, model retrained) · [`3_daily_run_after_rls_fix`](notebooks_executed/3_daily_run_after_rls_fix) (daily run, retrain skipped by the condition task).
 
 ## 4. Key results (from the evidence files)
 
