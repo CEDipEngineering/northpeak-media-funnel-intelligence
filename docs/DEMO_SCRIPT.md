@@ -1,14 +1,17 @@
 # Demo script: NorthPeak Media+ Funnel Command Center
 
 **Format:** one session, 20–30 min. About 15 min of presenting, the rest is Q&A.
-**In the room:** the **SVP & GM, NorthPeak Media+** (business persona, funds the decision) and the **Director, Data & AI Platform**
-(technical persona, has to run it).
+**In the room:**
+- **Alex** (he), SVP & GM, NorthPeak Media+. Business persona: funds the decision. Cares about realization, the forecast, cost, risk and time to value.
+- **Shreya** (she), Director, Data & AI Platform. Technical persona: has to run it. Cares about architecture, data quality, security and integration.
+
+Use their names. Look at Alex for outcomes and the ask; look at Shreya when you go under the hood.
 **Shape:** deck slides 1–4 → live app (cockpit, queue, Genie) → slides 5–9 → Q&A. Slide 10 is backup.
 
 **Three rules for the whole session**
 1. **Outcome before feature.** Every screen ends with what it means in dollars or time.
 2. **Altitude handoff.** Answer the person who asked at their altitude first, then offer the other one in one line:
-   *"Short version for you: … [to the architect] I'll give you the detail in a second."*
+   *"Alex, short version: … Shreya, I'll give you the detail in a second."* (or the reverse when Shreya asks).
 3. **Say a number, then stop.** Don't read the slide; say the one number on it and let it land.
 
 ---
@@ -30,12 +33,12 @@
 | 2 | 1:00 | Slide 2 · outcome | Lead with $18–30M |
 | 3 | 2:30 | Slide 3 · why now | The leak and where it starts |
 | 4 | 4:00 | Slide 4 · solution | Three experiences, then go live |
-| 5 | 4:30 | App · Cockpit | Exec view |
-| 6 | 6:30 | App · Work Queue | Seller view, AI draft, write-back |
+| 5 | 4:30 | App · Cockpit | Alex's view |
+| 6 | 6:30 | App · Work Queue | His sellers' view, AI draft, write-back |
 | 7 | 10:00 | App · Ask NorthPeak | Genie, same governed KPIs |
-| 8 | 11:30 | Slide 5 · how it works | Architecture in 60 s, for the architect |
+| 8 | 11:30 | Slide 5 · how it works | Architecture in 60 s, for Shreya |
 | 9 | 12:30 | Slides 6–7 · proof and value | Why the number is defensible |
-| 10 | 14:00 | Slide 8 · governance | Only if security hasn't come up yet |
+| 10 | 14:00 | Slide 8 · governance | Only if Shreya hasn't already asked about security |
 | 11 | 14:30 | Slide 9 · the ask | Pilot and decision |
 | 12 | 15:30 | Q&A | Slide 10 and the bank below |
 
@@ -43,19 +46,20 @@
 
 ## 1. Set up · Slide 1 (60 s)
 
-> "Thanks for the time. NorthPeak Media+ is your retail media network, the highest-margin line in the business. Brands commit
+> "Alex, Shreya, thanks for the time. NorthPeak Media+ is your retail media network, the highest-margin line in the business. Brands commit
 > **$2.05 billion** to you this year through Joint Business Plans, but you only earn it when the campaigns under those plans go live and spend.
 >
-> I'll take about 15 minutes: the outcome, why it's happening, then I'll show you the working product, a cockpit for you, a work queue
-> for your sellers, and asking the data in plain English. Then the value and what I'd need from you.
+> I'll take about 15 minutes: the outcome, why it's happening, then the working product: a cockpit for you, Alex, a work queue
+> for your sellers, and asking the data in plain English. Shreya, I'll show you what's under the hood and leave room for your questions.
+> Then the value and what I'd need from you.
 >
-> One question before I start: today, is the bigger pain **hitting** the number, or **knowing early** whether you'll hit it?"
+> Alex, one question before I start: today, is the bigger pain **hitting** the number, or **knowing early** whether you'll hit it?"
 
-*Their answer sets the emphasis. "Hitting it": spend longer in the work queue. "Knowing": spend longer in the cockpit and on the forecast.*
+*Alex's answer sets the emphasis. "Hitting it": spend longer in the work queue. "Knowing": spend longer in the cockpit and on the forecast.*
 
 ## 2. Tell: the outcome · Slide 2 (90 s)
 
-> "Here's where we land. If your sellers save just 15 to 25% of the campaigns this flags, you add **$18 to 30 million a year of net new
+> "Alex, here's where we land. If your sellers save just 15 to 25% of the campaigns this flags, you add **$18 to 30 million a year of net new
 > media revenue**. That's about 1.4 points of commit realization.
 >
 > Two things make that real. It warns a median **63 days** before a campaign is lost, early enough to re-plan a flight. And right now,
@@ -76,14 +80,14 @@
 
 ## 4. The solution · Slide 4 (30 s), then go live
 
-> "So we built three things on one governed platform: a cockpit for you, a work queue for your 120 account directors, and a way to
+> "So we built three things on one governed platform: a cockpit for you, Alex, a work queue for your 120 account directors, and a way to
 > just ask the data. Let me show you instead of telling you."
 
 *Switch to the app.*
 
 ## 5. Live: Commit Cockpit (2 min)
 
-- **Tell:** "Watch one gap: committed versus forecast delivered."
+- **Tell:** "Alex, watch one gap: committed versus forecast delivered."
 - **Show:**
   - KPI strip: $2.05B committed, forecast realization, **$443M leakage forecast**, **$54.5M at risk now**.
   - Realization trend: three years of slide.
@@ -93,7 +97,7 @@
 
 ## 6. Live: Seller Work Queue (3.5 min)
 
-- **Tell:** "Now the same data from a seller's chair. It's Monday morning: what do I work on?"
+- **Tell:** "Now the same data from one of your sellers' chairs, Alex. It's Monday morning: what do they work on?"
 - **Show:**
   1. Pick an **East account director** in the seller picker. The list is ranked by revenue at risk.
   2. Open a **high-risk clean-room campaign**:
@@ -104,32 +108,32 @@
   4. Click **Log next step**. Open **Actions Log**: *"Written to Lakebase in real time, and it flows back into the lakehouse."*
 - **Land:** "Sellers stop building pipeline spreadsheets, managers see who acted, and RevOps learns which plays actually save campaigns."
 
-*Altitude switch, one line for the architect:* "That write went to Postgres in Lakebase and replicates to Delta by change data feed, no custom ETL."
+*Altitude switch, one line to Shreya:* "Shreya, that write went to Postgres in Lakebase and replicates to Delta by change data feed, no custom ETL."
 
 ## 7. Live: Ask NorthPeak, Genie (1.5 min)
 
-- **Tell:** "You'll always have the next question. Here you just ask it."
+- **Tell:** "Alex, you'll always have the next question. Here you just ask it."
 - **Show:**
   1. *"What is our forecast commit realization for FY27 vs FY26?"* → 78.4% vs 79.3%. Open the SQL: *"It uses the same metric view as
      the cockpit, so the numbers always match."*
   2. *"Which blockers do seller notes mention most for high-risk open campaigns?"*
   3. Point at the badge: **ran as you**.
-- **Land:** "One definition of every KPI, and it runs as the person asking. A seller asking the same question only sees their own region."
+- **Land:** "One definition of every KPI, and it runs as the person asking. Shreya, that means a seller asking the same question only sees their own region."
 
 *Switch back to the deck.*
 
-## 8. How it works · Slide 5 (60 s, aimed at the architect)
+## 8. How it works · Slide 5 (60 s, to Shreya)
 
-> "Under the hood it's one platform, left to right. Salesforce and ad-platform data land daily. Lakeflow ingests with CDC and
+> "Shreya, under the hood it's one platform, left to right. Salesforce and ad-platform data land daily. Lakeflow ingests with CDC and
 > data-quality rules. Unity Catalog governs it: region filters, PII masks, lineage, and the metric views you just saw. Claude reads the notes,
 > and a model scores every campaign. Lakebase serves the app. One bundle deploys it all, one job refreshes it nightly."
 
-*If the architect leans in: show the job DAG tab (conditional retrain) and lineage. Otherwise: "Happy to go deeper in Q&A."*
+*If Shreya leans in: show the job DAG tab (conditional retrain) and lineage. Otherwise: "Happy to go deeper in Q&A."*
 
 ## 9. Proof and value · Slides 6–7 (90 s)
 
 *Slide 6:*
-> "Why trust it? On data it never saw, the weekly risk list caught **49% of the budget that was later lost**, 63 days ahead. Compare that
+> "Alex, why trust it? On data it never saw, the weekly risk list caught **49% of the budget that was later lost**, 63 days ahead. Compare that
 > with the obvious alternative, chasing the biggest budgets: same list size, **29%**, and fewer real hits. And every flag says why."
 
 *Slide 7, walk the waterfall left to right:*
@@ -139,29 +143,29 @@
 
 ## 10. Governance · Slide 8 (30 s, skip if already covered)
 
-> "Your brand data is contractually sensitive, so we tested it as a real seller, not as an admin. An East seller sees East only, in SQL,
+> "Shreya, your brand data is contractually sensitive, so we tested it as a real seller, not as an admin. An East seller sees East only, in SQL,
 > in Genie and in the app; other regions are refused, and contact details are masked."
 
 ## 11. The ask · Slide 9 (60 s)
 
-> "Three things change: you get a daily commit forecast instead of a quarter-end surprise, sellers get a ranked list with the why and a
+> "Alex, three things change: you get a daily commit forecast instead of a quarter-end surprise, sellers get a ranked list with the why and a
 > drafted next step, and RevOps learns which plays work.
 >
 > What I'm asking for: a **12-week pilot with the 38 East sellers**, against the other regions as a trend-matched control. At week 6 we
 > read the leading indicators: conversion at C3, days in stage, how many flags get actioned. At week 12, the save rate and realization,
 > and you make the rollout call. I need one thing from you today: **approval, and a RevOps owner for the playbooks**."
 
-*Then stop and ask:* "What would you need to see at week 6 to feel this is working?"
+*Then stop and ask:* "Alex, what would you need to see at week 6 to feel this is working? Shreya, what would you need from us to run it?"
 
 ---
 
 ## Q&A bank
 
-**How to answer:** lead with the **bold line** (about 10 seconds), then the detail only if they want it.
+**How to answer:** lead with the **bold line** (about 10 seconds), then the detail only if they want it. If Alex asks a technical question, give him the bold line and offer: "Shreya, want the detail?" If Shreya's answer gets deep, close it for Alex in one sentence: "Alex, what that means for you is …"
 
-### Business persona (SVP & GM): cost, risk, time to value
+### Alex (SVP & GM, business): cost, risk, time to value
 
-| They ask | Bold line first | Detail if they want it |
+| Alex asks | Bold line first | Detail if he wants it |
 |---|---|---|
 | "Is $18–30M real?" | **"The early warning is measured; the save rate is the one assumption, so it's a range and the pilot measures it."** | 49% of later-lost budget flagged on held-out data, 63 days ahead. Net of the 23% that comes back through replacements and of normal under-delivery. |
 | "What does it cost? Payback?" | **"Run cost is a rounding error, about $21 so far. One saved campaign pays for the year."** | The average lost campaign is ~$245k. Steady state is a nightly serverless job, a small app and scale-to-zero Lakebase. The real cost is the pilot team's time. |
@@ -175,9 +179,9 @@
 | "We can't slow down on clean rooms." | **"Agreed. The fix is the clean-room motion, not avoiding clean rooms."** | Starter template and a measurement design session: that's the playbook the queue recommends. |
 | "What's next after the pilot?" | **"Two things: the playbook learns from outcomes, and you get your weekly QBR narrative written for you."** | Every seller action already lands in the lakehouse, so we score which actions actually save campaigns and re-rank the playbook. The same governed tables feed an AI-drafted weekly commit narrative for your QBR, logged like the note enrichment. |
 
-### Technical persona (Data & AI Platform): architecture, data quality, security, integration
+### Shreya (Data & AI Platform, technical): architecture, data quality, security, integration
 
-| They ask | Bold line first | Detail if they want it |
+| Shreya asks | Bold line first | Detail if she wants it |
 |---|---|---|
 | "How does Salesforce get here? Lakeflow Connect?" | **"Production swaps the landing for Lakeflow Connect; from silver down nothing changes."** | Today, Bulk-API-shaped extracts go into a UC volume, then Auto Loader. Connect lands typed Delta, so the bronze readers and casts change; the silver contract (Ids, `SystemModstamp`, `IsDeleted`, `__History`) stays. |
 | "Incremental? Deletes?" | **"AUTO CDC on Id, sequenced by SystemModstamp, deletes applied."** | Opportunities are SCD2, for stage and amount history. |
@@ -193,6 +197,6 @@
 | "How do we deploy and run it?" | **"One bundle, one job."** | `bundle deploy` stands up schemas, pipeline, job, Lakebase, synced tables, Genie space and app from git. |
 
 ### If something breaks live
-- **App slow on first click:** "Lakebase scales to zero overnight to save cost. This is the wake-up." Keep talking through the slide.
+- **App slow on first click:** "Shreya will like this one: Lakebase scales to zero overnight to save cost. This is the wake-up." Keep talking through the slide.
 - **Genie slow or odd:** open `evidence/07_genie.md`: "Here's the same question with its SQL and result."
 - **Asked for proof of seller scope:** open `evidence/_app_scope_as_seller.md`.
