@@ -176,40 +176,78 @@ display(shap_imp.head(15))
 
 # MAGIC %md
 # MAGIC ## Back-test: what would the weekly risk list have caught?
-# MAGIC For every weekly snapshot in the test period, each seller's open campaigns are ranked by **revenue at risk** = budget × (1 − p).
-# MAGIC A campaign counts as *flagged* if it ever appears in the top 10% of that week's list before it was lost.
+# MAGIC Every weekly snapshot in the test period ranks open campaigns by **revenue at risk** = budget × (1 − p).
+# MAGIC A campaign counts as *flagged* if it appears in the top 10% of a week's list before it was lost.
+# MAGIC
+# MAGIC To keep the claim honest we compare against two naive lists of the same size (biggest budgets; model risk only),
+# MAGIC annualize over the full span in which losses were observed, and net out what already comes back without help
+# MAGIC (lost budget re-planned into replacement campaigns) and the normal under-delivery of saved campaigns.
 
 # COMMAND ----------
 
 bt = test[["snapshot_ts", "campaign_id", "planned_budget", "lost_at"]].copy()
 bt["p"] = p_gbm
-bt["rev_at_risk"] = bt.planned_budget * (1 - bt.p)
-bt["rank_pct"] = bt.groupby("snapshot_ts").rev_at_risk.rank(ascending=False, pct=True)
-bt["flag"] = bt.rank_pct <= 0.10
 bt["lost_at"] = pd.to_datetime(bt.lost_at)
-flagged = bt[bt.flag & (bt.lost_at.isna() | (bt.snapshot_ts < bt.lost_at))].groupby("campaign_id").snapshot_ts.min()
+rankers = {"model_rev_at_risk": bt.planned_budget * (1 - bt.p),   # what the work queue uses
+           "budget_only": bt.planned_budget,                      # naive: chase the biggest campaigns
+           "model_risk_only": 1 - bt.p}                           # naive: chase the riskiest, ignore size
 camp = bt.groupby("campaign_id").agg(budget=("planned_budget", "first"), lost_at=("lost_at", "first"))
-camp["flagged_at"] = flagged
 camp["lost"] = camp.lost_at.notna()
+
+
+def evaluate(score):
+    rank = score.groupby(bt.snapshot_ts).rank(ascending=False, pct=True)
+    hit = bt[(rank <= 0.10) & (bt.lost_at.isna() | (bt.snapshot_ts < bt.lost_at))]
+    flagged_at = hit.groupby("campaign_id").snapshot_ts.min()
+    c = camp.assign(flagged_at=flagged_at)
+    lost = c[c.lost]
+    caught = lost[lost.flagged_at.notna()]
+    return c, caught, {
+        "lost_budget_flagged_pct": float(caught.budget.sum() / lost.budget.sum()),
+        "lost_campaigns_flagged_pct": float(len(caught) / len(lost)),
+        "flag_precision_pct": float(c[c.flagged_at.notna()].lost.mean()),
+        "share_of_campaigns_ever_flagged": float(c.flagged_at.notna().mean()),
+    }
+
+
+results = {name: evaluate(score) for name, score in rankers.items()}
+c, caught, main = results["model_rev_at_risk"]
 lost = camp[camp.lost]
-caught = lost[lost.flagged_at.notna()]
 lead_days = (caught.lost_at - caught.flagged_at).dt.days
-months = (test.snapshot_ts.max() - test.snapshot_ts.min()).days / 30.4
+# Annualize over the whole span in which the scored campaigns' losses were observed (not just the snapshot window).
+span_months = (lost.lost_at.max() - test.snapshot_ts.min()).days / 30.4
+
+hist = spark.sql(f"""
+  SELECT sum(CASE WHEN is_replacement THEN planned_budget END) / sum(CASE WHEN status = 'Lost' THEN planned_budget END) AS replacement_recovery,
+         sum(CASE WHEN status = 'Completed' THEN delivered_spend END) / sum(CASE WHEN status = 'Completed' THEN planned_budget END) AS delivery_ratio
+  FROM {CATALOG}.gold.fct_campaign WHERE fiscal_year IN ('FY26', 'FY27')""").first()
+replacement_recovery, delivery_ratio = float(hist.replacement_recovery), float(hist.delivery_ratio)
+net_factor = (1 - replacement_recovery) * delivery_ratio
+
 summary = {
     "test_window": f"{test.snapshot_ts.min().date()} to {test.snapshot_ts.max().date()}",
+    "loss_observation_months": round(span_months, 1),
     "campaigns_scored": int(len(camp)), "campaigns_lost": int(len(lost)),
     "lost_budget_usd": float(lost.budget.sum()),
-    "lost_budget_flagged_pct": float(caught.budget.sum() / lost.budget.sum()),
-    "lost_campaigns_flagged_pct": float(len(caught) / len(lost)),
+    **main,
     "median_lead_time_days": float(lead_days.median()),
-    "flag_precision_pct": float(camp[camp.flagged_at.notna()].lost.mean()),
-    "share_of_campaigns_ever_flagged": float(camp.flagged_at.notna().mean()),
-    "months_in_window": round(months, 1),
+    "baseline_budget_only_lost_budget_flagged_pct": results["budget_only"][2]["lost_budget_flagged_pct"],
+    "baseline_budget_only_flag_precision_pct": results["budget_only"][2]["flag_precision_pct"],
+    "baseline_risk_only_lost_budget_flagged_pct": results["model_risk_only"][2]["lost_budget_flagged_pct"],
+    "baseline_risk_only_flag_precision_pct": results["model_risk_only"][2]["flag_precision_pct"],
+    "replacement_recovery_pct": replacement_recovery, "saved_campaign_delivery_ratio": delivery_ratio,
+    "net_revenue_factor": net_factor,
 }
-SAVE_RATE = 0.25  # assumption: sellers rescue 1 in 4 flagged at-risk campaigns
-summary["annualized_recoverable_usd_at_25pct_save"] = float(caught.budget.sum() * SAVE_RATE * 12 / months)
+flagged_lost_per_year = caught.budget.sum() * 12 / span_months
+for rate in (0.15, 0.25):  # assumption: share of flagged at-risk campaigns sellers rescue; the pilot measures it
+    summary[f"gross_budget_rescued_per_year_at_{int(rate * 100)}pct_save_usd"] = float(flagged_lost_per_year * rate)
+    summary[f"net_incremental_revenue_per_year_at_{int(rate * 100)}pct_save_usd"] = float(flagged_lost_per_year * rate * net_factor)
 spark.createDataFrame(pd.DataFrame([{k: str(v) for k, v in summary.items()}])).write.mode("overwrite") \
     .option("overwriteSchema", "true").saveAsTable(f"{CATALOG}.ml.backtest_results")
 with mlflow.start_run(run_id=run_gbm.info.run_id):
     mlflow.log_dict(summary, "backtest_summary.json")
 print(json.dumps(summary, indent=2, default=str))
+
+# COMMAND ----------
+
+display(pd.DataFrame([{"weekly top-10% list": k, **{m: round(v, 3) for m, v in r[2].items()}} for k, r in results.items()]))

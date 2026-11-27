@@ -70,18 +70,35 @@ if PHASE == "post":
     run(f"GRANT ALL PRIVILEGES ON CATALOG {CATALOG} TO `{DATA_ENG}`")
     for g in readers:
         run(f"GRANT USE CATALOG ON CATALOG {CATALOG} TO `{g}`")
-        run(f"GRANT USE SCHEMA, SELECT ON SCHEMA {CATALOG}.gold TO `{g}`")
+        run(f"GRANT USE SCHEMA ON SCHEMA {CATALOG}.gold TO `{g}`")
+    run(f"GRANT SELECT ON SCHEMA {CATALOG}.gold TO `{LEADERSHIP}`")
+    # Sellers get SELECT only on governed objects: row-filtered by region, masked, or non-sensitive dimensions.
+    # No schema-wide SELECT, so a new gold table is invisible to sellers until it is governed and added here.
+    SELLER_TABLES = ["fct_campaign", "fct_campaign_stage", "fct_jbp_commitment", "fct_jbp_pipeline", "note_insights",
+                     "campaign_360", "jbp_commit_forecast", "mv_commit_realization", "mv_campaign_funnel",
+                     "dim_contact", "dim_advertiser", "dim_seller", "data_freshness"]
+    existing = {r.tableName for r in spark.sql(f"SHOW TABLES IN {CATALOG}.gold").collect()}
+    for g in SELLER_GROUPS.values():
+        try:
+            run(f"REVOKE SELECT ON SCHEMA {CATALOG}.gold FROM `{g}`")
+        except Exception as e:
+            print(f"  revoke skipped: {str(e).splitlines()[0][:120]}")
+        for t in SELLER_TABLES:
+            if t in existing:  # tables built later in the job grant themselves (03, 07)
+                run(f"GRANT SELECT ON TABLE {CATALOG}.gold.{t} TO `{g}`")
     run(f"GRANT USE SCHEMA, SELECT ON SCHEMA {CATALOG}.silver TO `{LEADERSHIP}`")
     for g in readers:  # policy functions are evaluated by the engine, readers need EXECUTE on the schema's functions
         run(f"GRANT USE SCHEMA ON SCHEMA {CATALOG}.ops TO `{g}`")
         run(f"GRANT EXECUTE ON FUNCTION {CATALOG}.ops.region_filter TO `{g}`")
 
     tags = {
-        "gold.fct_campaign": {"domain": "retail_media", "sensitivity": "brand_confidential", "row_filter": "sales_region"},
-        "gold.fct_jbp_commitment": {"domain": "retail_media", "sensitivity": "brand_confidential", "row_filter": "sales_region"},
-        "gold.fct_campaign_stage": {"domain": "retail_media", "sensitivity": "brand_confidential", "row_filter": "sales_region"},
-        "gold.dim_contact": {"domain": "retail_media", "pii": "contact"},
-        "silver.sfdc_contact": {"domain": "retail_media", "pii": "contact"},
+        # `sensitivity` and `pii` are governed tags on this account: use their allowed values
+        "gold.fct_campaign": {"domain": "retail_media", "sensitivity": "BUS.Proprietary", "row_filter": "region"},
+        "gold.fct_jbp_commitment": {"domain": "retail_media", "sensitivity": "BUS.Proprietary", "row_filter": "region"},
+        "gold.fct_campaign_stage": {"domain": "retail_media", "sensitivity": "BUS.Proprietary", "row_filter": "region"},
+        "gold.fct_jbp_pipeline": {"domain": "retail_media", "sensitivity": "BUS.Proprietary", "row_filter": "region"},
+        "gold.dim_contact": {"domain": "retail_media", "pii": "GENERAL"},
+        "silver.sfdc_contact": {"domain": "retail_media", "pii": "GENERAL"},
         "gold.dim_advertiser": {"domain": "retail_media"},
         "gold.dim_seller": {"domain": "retail_media"},
     }
@@ -94,10 +111,12 @@ if PHASE == "post":
                 break
             except Exception as e:
                 print(f"  skipped ({type(e).__name__}): {str(e).splitlines()[0][:140]}")
+        else:
+            raise RuntimeError(f"could not tag {t}")  # fail loudly: governance claims must hold
     for col in ("Email", "Phone"):
         for kind in ("STREAMING TABLE", "TABLE"):
             try:
-                run(f"ALTER {kind} {CATALOG}.silver.sfdc_contact ALTER COLUMN {col} SET TAGS ('pii' = '{col.lower()}')")
+                run(f"ALTER {kind} {CATALOG}.silver.sfdc_contact ALTER COLUMN {col} SET TAGS ('pii' = '{col.upper()}')")
                 break
             except Exception as e:
                 print(f"  skipped ({type(e).__name__}): {str(e).splitlines()[0][:140]}")

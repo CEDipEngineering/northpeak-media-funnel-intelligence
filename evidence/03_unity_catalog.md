@@ -1,6 +1,6 @@
 # Unity Catalog: governance (row filters, masks, grants, tags, lineage)
 
-_Collected 2026-11-27 14:06 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 16:25 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 ### Policy functions
 
@@ -146,13 +146,9 @@ SHOW GRANTS ON SCHEMA gold
 | rupesh.maharjan@databricks.com | READ METADATA | METASTORE | metastore_aws_us_east_2_vending_machine |
 | cedip_npm_media_leadership | SELECT | SCHEMA | cedip_febar_catalog.gold |
 | cedip_npm_media_leadership | USE SCHEMA | SCHEMA | cedip_febar_catalog.gold |
-| cedip_npm_sellers_canada | SELECT | SCHEMA | cedip_febar_catalog.gold |
 | cedip_npm_sellers_canada | USE SCHEMA | SCHEMA | cedip_febar_catalog.gold |
-| cedip_npm_sellers_east | SELECT | SCHEMA | cedip_febar_catalog.gold |
 | cedip_npm_sellers_east | USE SCHEMA | SCHEMA | cedip_febar_catalog.gold |
-| cedip_npm_sellers_west | SELECT | SCHEMA | cedip_febar_catalog.gold |
 | cedip_npm_sellers_west | USE SCHEMA | SCHEMA | cedip_febar_catalog.gold |
-| cedip_npm_sellers_central | SELECT | SCHEMA | cedip_febar_catalog.gold |
 | cedip_npm_sellers_central | USE SCHEMA | SCHEMA | cedip_febar_catalog.gold |
 | cedip_npm_data_engineering | ALL PRIVILEGES | CATALOG | cedip_febar_catalog |
 | carlos.dip@databricks.com | ALL PRIVILEGES | CATALOG | cedip_febar_catalog |
@@ -171,7 +167,23 @@ WHERE catalog_name = 'cedip_febar_catalog' ORDER BY 1, 2, 3
 | schema_name | table_name | tag_name | tag_value |
 |---|---|---|---|
 | gold | dim_advertiser | domain | retail_media |
+| gold | dim_contact | domain | retail_media |
+| gold | dim_contact | pii | GENERAL |
 | gold | dim_seller | domain | retail_media |
+| gold | fct_campaign | domain | retail_media |
+| gold | fct_campaign | row_filter | region |
+| gold | fct_campaign | sensitivity | BUS.Proprietary |
+| gold | fct_campaign_stage | domain | retail_media |
+| gold | fct_campaign_stage | row_filter | region |
+| gold | fct_campaign_stage | sensitivity | BUS.Proprietary |
+| gold | fct_jbp_commitment | domain | retail_media |
+| gold | fct_jbp_commitment | row_filter | region |
+| gold | fct_jbp_commitment | sensitivity | BUS.Proprietary |
+| gold | fct_jbp_pipeline | domain | retail_media |
+| gold | fct_jbp_pipeline | row_filter | region |
+| gold | fct_jbp_pipeline | sensitivity | BUS.Proprietary |
+| silver | sfdc_contact | domain | retail_media |
+| silver | sfdc_contact | pii | GENERAL |
 
 ### Column tags
 
@@ -182,6 +194,8 @@ WHERE catalog_name = 'cedip_febar_catalog' ORDER BY 1, 2, 3
 
 | schema_name | table_name | column_name | tag_name | tag_value |
 |---|---|---|---|---|
+| silver | sfdc_contact | Email | pii | EMAIL |
+| silver | sfdc_contact | Phone | pii | PHONE |
 
 ### Masking check, as the builder (member of data engineering: sees clear values)
 
@@ -218,7 +232,7 @@ SELECT contact_id, email, phone FROM gold.dim_contact ORDER BY contact_id LIMIT 
 **`cedip_febar_catalog.silver.sfdc_media_campaign`**
 
 - upstream tables: cedip_febar_catalog.bronze.sfdc_media_campaign
-- downstream tables: cedip_febar_catalog.gold.data_freshness, cedip_febar_catalog.gold.fct_campaign, cedip_febar_catalog.gold.fct_campaign_stage, cedip_febar_catalog.gold.fct_jbp_commitment
+- downstream tables: cedip_febar_catalog.gold.data_freshness, cedip_febar_catalog.gold.fct_campaign, cedip_febar_catalog.gold.fct_campaign_stage, cedip_febar_catalog.gold.fct_jbp_commitment, cedip_febar_catalog.gold.note_insights
 - produced by pipelines: 07de8288-a867-4d55-89bd-d5b5afe47f94
 
 **`cedip_febar_catalog.bronze.sfdc_media_campaign`**
@@ -243,15 +257,15 @@ SELECT sales_region, count(*) AS open_campaigns, round(sum(revenue_at_risk)/1e6,
 | sales_region | open_campaigns | revenue_at_risk_m |
 |---|---|---|
 | Canada | 173 | 6.9 |
-| Central | 344 | 15.0 |
-| East | 491 | 19.2 |
-| West | 356 | 14.3 |
+| Central | 344 | 14.8 |
+| East | 491 | 18.9 |
+| West | 356 | 13.9 |
 
 **as East seller:**
 
 | sales_region | open_campaigns | revenue_at_risk_m |
 |---|---|---|
-| East | 491 | 19.2 |
+| East | 491 | 18.9 |
 
 #### FY27 commitments by region (gold.jbp_commit_forecast)
 
@@ -284,16 +298,59 @@ SELECT sales_region, round(MEASURE(forecast_realization), 3) AS forecast_realiza
 
 | sales_region | forecast_realization |
 |---|---|
-| Canada | 0.768 |
+| Canada | 0.769 |
 | Central | 0.787 |
-| East | 0.793 |
-| West | 0.775 |
+| East | 0.794 |
+| West | 0.776 |
 
 **as East seller:**
 
 | sales_region | forecast_realization |
 |---|---|
-| East | 0.793 |
+| East | 0.794 |
+
+#### AI-enriched seller notes by region (gold.note_insights, also in the Genie space)
+
+```sql
+SELECT sales_region, count(*) AS notes, count_if(blocker_category <> 'None') AS notes_with_blocker FROM gold.note_insights GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | notes | notes_with_blocker |
+|---|---|---|
+|  | 8 | 0 |
+| Canada | 5308 | 1176 |
+| Central | 11179 | 2556 |
+| East | 13861 | 3132 |
+| West | 10198 | 2371 |
+
+**as East seller:**
+
+| sales_region | notes | notes_with_blocker |
+|---|---|---|
+| East | 13861 | 3132 |
+
+#### Open FY28 negotiations by region (gold.fct_jbp_pipeline)
+
+```sql
+SELECT sales_region, count(*) AS open_deals, round(sum(amount)/1e6, 1) AS amount_m FROM gold.fct_jbp_pipeline GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | open_deals | amount_m |
+|---|---|---|
+| Canada | 48 | 329.1 |
+| Central | 82 | 543.9 |
+| East | 104 | 640.1 |
+| West | 84 | 482.2 |
+
+**as East seller:**
+
+| sales_region | open_deals | amount_m |
+|---|---|---|
+| East | 104 | 640.1 |
 
 #### Brand contact PII (gold.dim_contact): column masks
 
@@ -316,6 +373,14 @@ SELECT contact_id, first_name, email, phone FROM gold.dim_contact ORDER BY conta
 | 0035Hn00000UnTe2AR | Tara | t*****@juniperjuiceco.com | ***-***-7494 |
 | 0035Hn00000UnTfj4r | Leah | l*****@juniperjuiceco.com | ***-***-7406 |
 | 0035Hn00000UnTgWc4 | Patrick | p*****@elmsteadcosmetics.com | ***-***-6005 |
+
+#### Ungoverned tables are not readable by sellers
+
+| table | as builder | as East seller |
+|---|---|---|
+| `gold.campaign_risk_score` | 1,364 rows | denied (PERMISSION_DENIED) |
+| `serving.seller_work_queue` | 1,364 rows | denied (PERMISSION_DENIED) |
+| `silver.sfdc_task` | 337,004 rows | denied (PERMISSION_DENIED) |
 
 #### Identity check (executed as the seller principal)
 

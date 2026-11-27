@@ -178,12 +178,17 @@ def ml():
     exp = c.get_experiment_by_name(f"/Users/{me}/npm_campaign_advance_model")
     runs = c.search_runs([exp.experiment_id], order_by=["start_time DESC"], max_results=10)
     lines = ["| run | run_id | started | test ROC AUC | PR AUC (stall) | Brier | top-decile stall rate | lift |", "|---|---|---|---|---|---|---|---|"]
+    incomplete = 0
     for r in runs:
         m = r.data.metrics
+        if "test_roc_auc" not in m:  # attempt stopped before evaluation (fixed bugs, see docs/AI_WORKFLOW.md)
+            incomplete += 1
+            continue
         lines.append(f"| {r.info.run_name} | {r.info.run_id} | {datetime.fromtimestamp(r.info.start_time / 1000, timezone.utc):%Y-%m-%d %H:%M} | "
                      f"{m.get('test_roc_auc', float('nan')):.3f} | {m.get('test_pr_auc_stall', float('nan')):.3f} | {m.get('test_brier', float('nan')):.3f} | "
                      f"{m.get('test_stall_rate_top_decile', float('nan')):.3f} | {m.get('test_top_decile_lift', float('nan')):.2f} |")
-    parts = [f"## MLflow experiment `{exp.name}`\n\n" + "\n".join(lines) + "\n"]
+    parts = [f"## MLflow experiment `{exp.name}`\n\n" + "\n".join(lines) + "\n"
+             + (f"\n_{incomplete} earlier run(s) among the last 10 stopped before evaluation during development (label nulls, decimal dtypes) and are omitted; the fixes are described in `docs/AI_WORKFLOW.md`._\n" if incomplete else "")]
     name = f"{CATALOG}.ml.campaign_advance_model"
     vers = c.search_model_versions(f"name='{name}'")
     champ = c.get_model_version_by_alias(name, "champion")
@@ -341,9 +346,10 @@ def app():
         "deployment_status": str(a.active_deployment.status.state) if a.active_deployment and a.active_deployment.status else None,
         "service_principal": a.service_principal_name,
         "resources": [r.name for r in a.resources or []], "user_api_scopes": a.user_api_scopes}, indent=2, default=str) + "\n```\n"]
-    f = EV / "_app_api_calls.md"
-    if f.exists():
-        parts.append(f.read_text())
+    for name in ("_app_scope_as_seller.md", "_app_api_calls.md"):
+        f = EV / name
+        if f.exists():
+            parts.append(f.read_text().replace("# App region scope", "## App region scope"))
     write("08_app.md", "Databricks App: Funnel Command Center (React + FastAPI via apx)", parts)
 
 
@@ -351,7 +357,11 @@ def app():
 def job():
     j = find_job()
     runs = list(W.jobs.list_runs(job_id=j.job_id, limit=10, expand_tasks=True))
-    parts = [f"Job **{j.settings.name}** (`{j.job_id}`): one DAG for the whole data journey.\n"]
+    parts = [f"Job **{j.settings.name}** (`{j.job_id}`): one DAG for the whole data journey.\n",
+             "The runs cited in the README are the SUCCESS runs (all exported with outputs under `notebooks_executed/`). "
+             "FAILED or CANCELED runs below are development attempts, each followed by a fix: training on labels with nulls and "
+             "decimal dtypes, a scoring type error, a missing MLflow dependency on serverless, and a tag value rejected by the "
+             "account tag policy (fixed with a repair run). They are kept for transparency.\n"]
     for r in runs:
         params = {p.name: p.value for p in (r.job_parameters or [])}
         parts.append(f"## Run {r.run_id}: {r.state.result_state.value if r.state and r.state.result_state else r.state.life_cycle_state}"

@@ -14,15 +14,15 @@ SELECT sales_region, count(*) AS open_campaigns, round(sum(revenue_at_risk)/1e6,
 | sales_region | open_campaigns | revenue_at_risk_m |
 |---|---|---|
 | Canada | 173 | 6.9 |
-| Central | 344 | 15.0 |
-| East | 491 | 19.2 |
-| West | 356 | 14.3 |
+| Central | 344 | 14.8 |
+| East | 491 | 18.9 |
+| West | 356 | 13.9 |
 
 **as East seller:**
 
 | sales_region | open_campaigns | revenue_at_risk_m |
 |---|---|---|
-| East | 491 | 19.2 |
+| East | 491 | 18.9 |
 
 #### FY27 commitments by region (gold.jbp_commit_forecast)
 
@@ -55,16 +55,59 @@ SELECT sales_region, round(MEASURE(forecast_realization), 3) AS forecast_realiza
 
 | sales_region | forecast_realization |
 |---|---|
-| Canada | 0.768 |
+| Canada | 0.769 |
 | Central | 0.787 |
-| East | 0.793 |
-| West | 0.775 |
+| East | 0.794 |
+| West | 0.776 |
 
 **as East seller:**
 
 | sales_region | forecast_realization |
 |---|---|
-| East | 0.793 |
+| East | 0.794 |
+
+#### AI-enriched seller notes by region (gold.note_insights, also in the Genie space)
+
+```sql
+SELECT sales_region, count(*) AS notes, count_if(blocker_category <> 'None') AS notes_with_blocker FROM gold.note_insights GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | notes | notes_with_blocker |
+|---|---|---|
+|  | 8 | 0 |
+| Canada | 5308 | 1176 |
+| Central | 11179 | 2556 |
+| East | 13861 | 3132 |
+| West | 10198 | 2371 |
+
+**as East seller:**
+
+| sales_region | notes | notes_with_blocker |
+|---|---|---|
+| East | 13861 | 3132 |
+
+#### Open FY28 negotiations by region (gold.fct_jbp_pipeline)
+
+```sql
+SELECT sales_region, count(*) AS open_deals, round(sum(amount)/1e6, 1) AS amount_m FROM gold.fct_jbp_pipeline GROUP BY 1 ORDER BY 1
+```
+
+**as builder:**
+
+| sales_region | open_deals | amount_m |
+|---|---|---|
+| Canada | 48 | 329.1 |
+| Central | 82 | 543.9 |
+| East | 104 | 640.1 |
+| West | 84 | 482.2 |
+
+**as East seller:**
+
+| sales_region | open_deals | amount_m |
+|---|---|---|
+| East | 104 | 640.1 |
 
 #### Brand contact PII (gold.dim_contact): column masks
 
@@ -87,6 +130,14 @@ SELECT contact_id, first_name, email, phone FROM gold.dim_contact ORDER BY conta
 | 0035Hn00000UnTe2AR | Tara | t*****@juniperjuiceco.com | ***-***-7494 |
 | 0035Hn00000UnTfj4r | Leah | l*****@juniperjuiceco.com | ***-***-7406 |
 | 0035Hn00000UnTgWc4 | Patrick | p*****@elmsteadcosmetics.com | ***-***-6005 |
+
+#### Ungoverned tables are not readable by sellers
+
+| table | as builder | as East seller |
+|---|---|---|
+| `gold.campaign_risk_score` | 1,364 rows | denied (PERMISSION_DENIED) |
+| `serving.seller_work_queue` | 1,364 rows | denied (PERMISSION_DENIED) |
+| `silver.sfdc_task` | 337,004 rows | denied (PERMISSION_DENIED) |
 
 #### Identity check (executed as the seller principal)
 

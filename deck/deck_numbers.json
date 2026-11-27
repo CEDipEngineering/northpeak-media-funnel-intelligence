@@ -25,18 +25,18 @@
         "fiscal_year": "FY27",
         "c": "2050012000.00",
         "d": "1166597668.81",
-        "f": "1.60657178427104E9",
-        "l": "4.4356659637757033E8",
-        "r": "5.540116741000001E7",
+        "f": "1.6074578683741438E9",
+        "l": "4.426805122744666E8",
+        "r": "5.445131089000003E7",
         "real": 0.5690687024319857,
-        "freal": 0.7836889658553413
+        "freal": 0.7841211994730488
       }
     ],
     "k": {
       "open_c": 1364.0,
       "high_c": 120.0,
       "open_budget": 385352900.0,
-      "rar": 55401167.41000001,
+      "rar": 54451310.89,
       "rar_high": 13952802.510000004,
       "sellers": 110.0
     },
@@ -109,16 +109,26 @@
     },
     "bt": {
       "test_window": "2026-01-05 to 2026-09-28",
+      "loss_observation_months": 10.7,
       "campaigns_scored": 6388.0,
       "campaigns_lost": 1214.0,
       "lost_budget_usd": 297659900.0,
       "lost_budget_flagged_pct": 0.49254199171604907,
       "lost_campaigns_flagged_pct": 0.23228995057660626,
-      "median_lead_time_days": 63.0,
       "flag_precision_pct": 0.2211764705882353,
       "share_of_campaigns_ever_flagged": 0.1995929868503444,
-      "months_in_window": 8.8,
-      "annualized_recoverable_usd_at_25pct_save": 50266285.71428572
+      "median_lead_time_days": 63.0,
+      "baseline_budget_only_lost_budget_flagged_pct": 0.2944034450055248,
+      "baseline_budget_only_flag_precision_pct": 0.15214180206794684,
+      "baseline_risk_only_lost_budget_flagged_pct": 0.34873861074333495,
+      "baseline_risk_only_flag_precision_pct": 0.31339401820546164,
+      "replacement_recovery_pct": 0.2275846894,
+      "saved_campaign_delivery_ratio": 0.933057,
+      "net_revenue_factor": 0.7207075124625042,
+      "gross_budget_rescued_per_year_at_15pct_save_usd": 24608893.251533736,
+      "net_incremental_revenue_per_year_at_15pct_save_usd": 17735814.239768185,
+      "gross_budget_rescued_per_year_at_25pct_save_usd": 41014822.08588956,
+      "net_incremental_revenue_per_year_at_25pct_save_usd": 29559690.399613645
     },
     "auc": {
       "x": 1.0

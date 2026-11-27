@@ -9,7 +9,10 @@ import {
   SidebarMenu,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { FiltersProvider, REGIONS, useFilters } from "@/components/npm/filters";
+import { FiltersProvider, useFilters } from "@/components/npm/filters";
+import { useMeSuspense } from "@/lib/api";
+import selector from "@/lib/selector";
+import { Suspense, useEffect } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export const Route = createFileRoute("/_sidebar")({
@@ -20,16 +23,29 @@ export const Route = createFileRoute("/_sidebar")({
   ),
 });
 
+// The server enforces the caller's regions (resolved from the Unity Catalog row filter); this picker only narrows.
 function RegionPicker() {
   const { region, setRegion } = useFilters();
+  const { data: me } = useMeSuspense(selector());
+  const regions = me.regions ?? [];
+  const single = regions.length === 1 ? regions[0] : null;
+  useEffect(() => {
+    if (single && region !== single) setRegion(single);
+  }, [single, region, setRegion]);
   return (
-    <Select value={region ?? "all"} onValueChange={(v) => setRegion(v === "all" ? null : v)}>
+    <Select
+      value={region ?? "all"}
+      onValueChange={(v) => setRegion(v === "all" ? null : v)}
+      disabled={!!single}
+    >
       <SelectTrigger className="w-full">
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="all">All regions</SelectItem>
-        {REGIONS.map((r) => (
+        {!single && (
+          <SelectItem value="all">{me.all_regions ? "All regions" : "All my regions"}</SelectItem>
+        )}
+        {regions.map((r) => (
           <SelectItem key={r} value={r}>
             {r}
           </SelectItem>
@@ -75,7 +91,9 @@ function Layout() {
       <SidebarGroup>
         <SidebarGroupLabel>Sales region</SidebarGroupLabel>
         <SidebarGroupContent className="px-2">
-          <RegionPicker />
+          <Suspense fallback={<div className="h-9 rounded-md bg-muted animate-pulse" />}>
+            <RegionPicker />
+          </Suspense>
         </SidebarGroupContent>
       </SidebarGroup>
       <SidebarGroup className="mt-auto">

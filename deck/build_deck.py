@@ -63,10 +63,10 @@ def numbers():
                                  WHERE fiscal_year = 'FY26' GROUP BY 1 ORDER BY 1""")
     n["clean_share"] = many("""SELECT fiscal_year, avg(CASE WHEN measurement_path = 'Clean Room Closed-Loop' THEN 1.0 ELSE 0 END) s
                                FROM gold.fct_campaign GROUP BY 1 ORDER BY 1""")
-    n["notes"] = one("""WITH ai AS (SELECT DISTINCT campaign_id FROM gold.note_insights WHERE blocker_category <> 'None')
-                        SELECT count_if(c.status='Open' AND a.campaign_id IS NOT NULL) open_with_ai_blocker,
-                               count_if(c.status='Open' AND a.campaign_id IS NOT NULL AND c.seller_tagged_blocker IS NULL) untagged
-                        FROM gold.fct_campaign c LEFT JOIN ai a USING (campaign_id)""")
+    n["notes"] = one("""WITH ai AS (SELECT DISTINCT campaign_id AS ai_campaign_id FROM gold.note_insights WHERE blocker_category <> 'None')
+                        SELECT count_if(c.status='Open' AND a.ai_campaign_id IS NOT NULL) open_with_ai_blocker,
+                               count_if(c.status='Open' AND a.ai_campaign_id IS NOT NULL AND c.seller_tagged_blocker IS NULL) untagged
+                        FROM gold.fct_campaign c LEFT JOIN ai a ON a.ai_campaign_id = c.campaign_id""")
     n["green_lost"] = one("""SELECT avg(CASE WHEN c.seller_health = 'Green' THEN 1.0 ELSE 0 END) green_share
                              FROM gold.campaign_360 c WHERE c.status = 'Open' AND c.risk_tier = 'High'""")
     bt = many("SELECT * FROM ml.backtest_results")[0]
@@ -79,12 +79,15 @@ def build(n, model_metrics):
     fy = {r["fiscal_year"]: r for r in n["fy"]}
     f25, f26, f27 = fy["FY25"], fy["FY26"], fy["FY27"]
     k, bt = n["k"], n["bt"]
-    recover = bt["annualized_recoverable_usd_at_25pct_save"]
+    recover = bt["net_incremental_revenue_per_year_at_25pct_save_usd"]   # net of replacements and under-delivery
+    low = bt["net_incremental_revenue_per_year_at_15pct_save_usd"]
+    gross = bt["gross_budget_rescued_per_year_at_25pct_save_usd"]
     lift_pts = recover / float(f27["c"])
+    rng = f"{m(low, 0)}–{m(recover, 0)}"
     std = next(r for r in n["c3"] if r["measurement_path"] == "Standard Reporting")
     cr = next(r for r in n["c3"] if r["measurement_path"] == "Clean Room Closed-Loop")
     clean = {r["fiscal_year"]: float(r["s"]) for r in n["clean_share"]}
-    seller_hours = 120 * 3 * 48
+    seller_hours = int(120 * 1.5 * 48)  # assume the ranked queue halves ~3 h/week of pipeline prep
     slides = []
 
     def slide(title, body, kicker=""):
@@ -94,20 +97,20 @@ def build(n, model_metrics):
           f"""<div class="hero">NorthPeak Media+ · Funnel Command Center</div>
           <p class="lead">An AI-ranked, governed view of every Joint Business Plan commitment and the campaigns that must deliver it,
           from Salesforce raw data to a seller's next action.</p>
-          <div class="kpis"><div><b>{m(recover)}</b><span>recoverable media revenue / year</span></div>
-          <div><b>+{lift_pts * 100:.1f} pts</b><span>commit realization</span></div>
+          <div class="kpis"><div><b>{rng}</b><span>net new media revenue / year (15–25% of flagged campaigns saved)</span></div>
+          <div><b>+{lift_pts * 100:.1f} pts</b><span>commit realization at a 25% save rate</span></div>
           <div><b>{bt['median_lead_time_days']:.0f} days</b><span>early warning before a campaign is lost</span></div></div>
           <p class="small">Prepared for: SVP &amp; GM, NorthPeak Media+ (executive sponsor) · VP Ad Sales &amp; Revenue Operations (domain owner)</p>""",
           "NorthPeak Retail · Retail Media")
 
-    slide("The outcome: recover ≈{0} a year of high-margin media revenue".format(m(recover, 0)),
+    slide(f"The outcome: {rng} a year of net new, high-margin media revenue",
           f"""<table class="t"><tr><th>KPI (buyer's terms)</th><th>Today</th><th>With Funnel Command Center</th></tr>
           <tr><td>Commit realization (delivered ÷ committed)</td><td>{p(f26['real'])} FY26 · {p(f27['freal'])} FY27 forecast</td><td>+{lift_pts * 100:.1f} pts → {p(f27['freal'] + lift_pts)}</td></tr>
-          <tr><td>Media revenue recovered</td><td>-</td><td><b>{m(recover)} / yr</b> (≈ {m(recover * 0.75)} contribution at 75% margin)</td></tr>
+          <tr><td>Net new media revenue</td><td>-</td><td><b>{rng} / yr</b> (≈ {m(recover * 0.75)} contribution at 25% save, 75% margin)</td></tr>
           <tr><td>Revenue at risk visible <i>today</i></td><td>Found at quarter end</td><td>{m(k['rar'])} across {int(k['open_c']):,} open campaigns, ranked</td></tr>
           <tr><td>Early warning on lost campaigns</td><td>None</td><td>{p(bt['lost_budget_flagged_pct'], 0)} of lost $ flagged, median {bt['median_lead_time_days']:.0f} days ahead</td></tr>
-          <tr><td>Seller time on pipeline prep</td><td>~3 h / week</td><td>~{seller_hours:,} hours / yr returned to selling (120 sellers)</td></tr></table>
-          <p class="small">Recovery assumes sellers rescue 1 in 4 flagged campaigns (conservative). Annualized from the model back-test on held-out data ({bt['test_window']}).</p>""",
+          <tr><td>Seller time on pipeline prep</td><td>~3 h / week</td><td>~{seller_hours:,} hours / yr returned to selling if prep halves (120 sellers)</td></tr></table>
+          <p class="small">From the model back-test on held-out data ({bt['test_window']}), net of budget that already comes back through replacement campaigns ({p(bt['replacement_recovery_pct'], 0)}) and normal under-delivery. The save rate is the one assumption; the pilot measures it.</p>""",
           "Lead with value")
 
     slide("The problem: commit leakage is growing as the network scales",
@@ -115,7 +118,7 @@ def build(n, model_metrics):
           <ul><li>Brands committed <b>{m(f27['c'])}</b> for FY27 (from {m(f25['c'])} in FY25).</li>
           <li>Realization slid from <b>{p(f25['real'])}</b> (FY25) to <b>{p(f26['real'])}</b> (FY26). FY27 is forecast at <b>{p(f27['freal'])}</b>.</li>
           <li>That leaves <b>{m(f27['l'])}</b> of FY27 commitments forecast not to deliver. Unspent budget returns to brands or moves to Amazon Ads and Walmart Connect.</li>
-          <li>Leakage is found in Q4, when it is too late to re-plan flights.</li></ul></div>
+          <li>Leakage is found at quarter end, when it is too late to re-plan flights.</li></ul></div>
           <div><ul><li><b>Proposal &amp; Measurement</b> is where campaigns die: clean-room closed-loop campaigns convert <b>{p(cr['conv'])}</b> vs <b>{p(std['conv'])}</b> for standard reporting, and take {float(cr['days']):.0f} vs {float(std['days']):.0f} days.</li>
           <li>Clean-room demand is rising fast: {p(clean.get('FY25', 0), 0)} → {p(clean.get('FY27', 0), 0)} of campaigns.</li>
           <li><b>{int(n['notes']['untagged']):,}</b> open campaigns have a blocker that appears only in seller notes, never in the CRM blocker field.</li>
@@ -147,19 +150,21 @@ def build(n, model_metrics):
           <div><b>{model_metrics['lift']:.1f}×</b><span>stall rate in the top-risk decile vs average</span></div>
           <div><b>{p(bt['lost_budget_flagged_pct'], 0)}</b><span>of eventually-lost budget flagged in time</span></div>
           <div><b>{bt['median_lead_time_days']:.0f} days</b><span>median warning before loss</span></div></div>
-          <ul><li>Trained on {model_metrics['rows']:,} weekly point-in-time snapshots. Features use only what a seller knew at that moment.</li>
+          <ul><li>Same-size weekly lists, back-tested: biggest budgets flag {p(bt['baseline_budget_only_lost_budget_flagged_pct'], 0)} of lost $ at {p(bt['baseline_budget_only_flag_precision_pct'], 0)} precision; the model list flags {p(bt['lost_budget_flagged_pct'], 0)} at <b>{p(bt['flag_precision_pct'], 0)}</b>, so fewer wasted check-ins, and each flag comes with its why.</li>
+          <li>Trained on {model_metrics['rows']:,} weekly snapshots; stage, activity and note features are rebuilt as of each snapshot. Time-based split, no random shuffling.</li>
           <li>Top drivers (SHAP): funnel stage and time open, clean-room measurement path, category, brand sentiment and blockers read from notes by AI, competing networks, seller activity.</li>
           <li>Every score explains itself ("Clean-room closed-loop measurement not yet agreed", "Notes flag blocker: Measurement / Clean Room").</li></ul>""",
           "Trust the signal")
 
     slide("Value math (conservative, transparent)",
           f"""<table class="t"><tr><th>Driver</th><th>Assumption</th><th>Annual value</th></tr>
-          <tr><td>Lost campaigns flagged early by the model (back-test)</td><td>{m(bt['lost_budget_usd'] * bt['lost_budget_flagged_pct'])} flagged of {m(bt['lost_budget_usd'])} lost in {bt['months_in_window']:.0f} months</td><td>-</td></tr>
-          <tr><td>Sellers rescue 1 in 4 flagged campaigns</td><td>25% save rate</td><td><b>{m(recover)}</b> media revenue</td></tr>
+          <tr><td>Lost budget flagged early by the model (back-test)</td><td>{m(bt['lost_budget_usd'] * bt['lost_budget_flagged_pct'])} flagged of {m(bt['lost_budget_usd'])} lost over {bt['loss_observation_months']:.0f} months</td><td>{m(gross / 0.25)} / yr flagged</td></tr>
+          <tr><td>Sellers rescue 1 in 4 flagged campaigns</td><td>25% save rate (assumption)</td><td>{m(gross)} budget rescued</td></tr>
+          <tr><td>Minus budget that comes back anyway, minus normal under-delivery</td><td>{p(bt['replacement_recovery_pct'], 0)} re-planned · {p(bt['saved_campaign_delivery_ratio'], 0)} delivered</td><td><b>{m(recover)}</b> net media revenue</td></tr>
           <tr><td>Contribution margin on media revenue</td><td>75%</td><td>{m(recover * 0.75)}</td></tr>
-          <tr><td>Seller time returned (pipeline prep)</td><td>120 sellers × 3 h/wk × 48 wks × $95/h</td><td>{m(seller_hours * 95, 1)} capacity</td></tr>
-          <tr><td>Forecast confidence for the Street</td><td>commitment forecast refreshed daily</td><td>qualitative</td></tr></table>
-          <p class="small">Every number is reproducible from the lakehouse (gold.jbp_commit_forecast, ml.backtest_results). At a 15% save rate the case is still {m(recover * 0.6)} / yr.</p>""",
+          <tr><td>Seller time returned (pipeline prep halves)</td><td>120 sellers × 1.5 h/wk × 48 wks × $95/h</td><td>{m(seller_hours * 95, 1)} capacity</td></tr>
+          <tr><td>Platform run cost</td><td>serverless, scale-to-zero, nightly batch</td><td>≈ $21 at list price for the full 3-year history, 40k AI note reads and training</td></tr></table>
+          <p class="small">Every number is reproducible from the lakehouse (gold.jbp_commit_forecast, ml.backtest_results). At a 15% save rate: {m(low)} / yr net.</p>""",
           "Quantified impact")
 
     slide("Built to be trusted by sales, finance and security",
@@ -173,11 +178,20 @@ def build(n, model_metrics):
     slide("90-day plan",
           """<table class="t"><tr><th>Weeks</th><th>Milestone</th><th>Success measure</th></tr>
           <tr><td>0–2</td><td>Switch landing to Lakeflow Connect for Salesforce. Daily refresh in production</td><td>Data freshness &lt; 24 h</td></tr>
-          <tr><td>2–6</td><td>Pilot with the East region (38 sellers) vs control regions</td><td>Stage conversion and realization uplift vs control</td></tr>
-          <tr><td>6–10</td><td>Deal Desk and Insights playbooks tied to blockers. Clean-room starter template</td><td>C3 cycle time for clean-room campaigns down 20%</td></tr>
-          <tr><td>10–13</td><td>Roll out to all regions. Executive commit forecast in QBRs</td><td>Forecast error ±5% at quarter end</td></tr></table>
+          <tr><td>2–6</td><td>Pilot with the East region (38 sellers) vs the other regions, trend-matched</td><td>Week 6: C3 conversion, days in stage, share of flags actioned</td></tr>
+          <tr><td>6–12</td><td>Deal Desk and Insights playbooks tied to blockers. Clean-room starter template</td><td>Week 12: save rate and realization vs control (the model warns ~60 days ahead)</td></tr>
+          <tr><td>12–13</td><td>Go / no-go, roll out to all regions. Commit forecast in QBRs</td><td>Forecast tracked against actuals every month</td></tr></table>
           <p><b>Decision today:</b> approve the East-region pilot and name a RevOps owner for the playbooks.</p>""",
           "Next steps")
+
+    slide("Risks and what is not built yet",
+          """<table class="t"><tr><th>Risk / gap</th><th>Mitigation</th></tr>
+          <tr><td>Save rate is an assumption</td><td>Value shown as a range (15–25%). The pilot measures it against control regions before rollout.</td></tr>
+          <tr><td>Adoption: sellers ignore another list</td><td>Regional directors review the queue weekly; actions are logged, so adoption is visible per seller. Embed in Salesforce in phase 2.</td></tr>
+          <tr><td>Model drift as the network changes</td><td>Champion gate on every retrain today. Next: Lakehouse Monitoring on scores, rolling back-test, seller actions as feedback labels.</td></tr>
+          <tr><td>Salesforce integration in production</td><td>Swap the extract landing for Lakeflow Connect; the silver contract (Ids, SystemModstamp, deletes) stays.</td></tr>
+          <tr><td>Data quality</td><td>Pipeline expectations drop bad records today; add a quarantine table and alerting in production.</td></tr></table>""",
+          "Backup")
 
     css = """
     @page { size: 13.333in 7.5in; margin: 0 }

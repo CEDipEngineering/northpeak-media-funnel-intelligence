@@ -100,10 +100,20 @@ def main():
     tasks = run.tasks or []
     if not tasks:  # one-time submit run with a single task returns itself
         tasks = [run]
+    # a repaired run lists every attempt of a task: keep the latest one, note the earlier failures
+    latest, earlier = {}, {}
+    for t in sorted(tasks, key=lambda t: (t.attempt_number or 0, t.start_time or 0)):
+        if t.task_key in latest:
+            prev = latest[t.task_key]
+            earlier.setdefault(t.task_key, []).append(prev.state.result_state.value if prev.state and prev.state.result_state else "?")
+        latest[t.task_key] = t
+    tasks = sorted(latest.values(), key=lambda t: t.start_time or 0)
     index = [f"# Job run {a.run_id}: {run.run_name}\n", f"Run page: {run.run_page_url}\n",
              "| task | state | notebook (with outputs) |", "|---|---|---|"]
     for t in tasks:
         state = t.state.result_state.value if t.state and t.state.result_state else str(t.state.life_cycle_state if t.state else "")
+        if t.task_key in earlier:
+            state += f" (repaired; earlier attempt {', '.join(earlier[t.task_key])})"
         if not t.notebook_task:
             index.append(f"| {t.task_key} | {state} | (not a notebook task) |")
             continue

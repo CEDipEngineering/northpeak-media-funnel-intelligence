@@ -7,11 +7,23 @@ resources:
         Unity Catalog governance, GenAI note enrichment, ML features / (re)training / scoring, publish gold + serving
         tables and refresh the Lakebase synced tables behind the Funnel Command Center app.
       max_concurrent_runs: 1
+      # Nightly after the Salesforce extract window. Paused in the sandbox to save cost; unpause in production.
+      schedule:
+        quartz_cron_expression: "0 30 5 * * ?"
+        timezone_id: America/New_York
+        pause_status: PAUSED
+      email_notifications:
+        on_failure: ["${workspace.current_user.userName}"]
+      health:
+        rules:
+          - metric: RUN_DURATION_SECONDS
+            op: GREATER_THAN
+            value: 5400
       parameters:
         - name: mode
           default: increment
         - name: increment_date
-          default: "2026-11-26"
+          default: "{{job.start_time.iso_date}}"
         - name: retrain
           default: "false"
       tags:

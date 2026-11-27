@@ -1,6 +1,6 @@
 # Lakeflow: Salesforce + ad platform extracts → bronze → silver → gold
 
-_Collected 2026-11-27 13:18 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 16:25 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 ## Raw extracts landed in the Unity Catalog volume `raw.landing`
 
@@ -100,6 +100,8 @@ ORDER BY Id, __START_AT LIMIT 12
 
 | update_id | state | cause | full refresh | created |
 |---|---|---|---|---|
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | COMPLETED | JOB_TASK | False | 2026-11-27 16:13 |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | COMPLETED | JOB_TASK | False | 2026-11-27 13:59 |
 | 7a5b56ea-b82f-4137-9132-cbb693de44e2 | COMPLETED | JOB_TASK | False | 2026-11-27 13:07 |
 | 63b43d64-18a9-4662-8473-7f055ec14386 | COMPLETED | API_CALL | True | 2026-11-27 13:03 |
 | 696c35fb-3d26-4d54-9cd0-daac1f276ecd | COMPLETED | JOB_TASK | False | 2026-11-27 12:55 |
@@ -123,6 +125,22 @@ GROUP BY ALL ORDER BY finished_at DESC, output_rows DESC
 
 | update_id | flow_name | output_rows | finished_at |
 |---|---|---|---|
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.fct_jbp_commitment | 1098 | 2026-11-27T16:15:38.734Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.fct_campaign | 17508 | 2026-11-27T16:15:32.359Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.fct_jbp_pipeline | 318 | 2026-11-27T16:15:23.923Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.fct_campaign_stage | 94380 | 2026-11-27T16:15:23.099Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.dim_advertiser | 420 | 2026-11-27T16:15:13.040Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.data_freshness | 1 | 2026-11-27T16:14:57.963Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.dim_seller | 128 | 2026-11-27T16:14:57.667Z |
+| 5898c1b4-c0bb-4c62-bc44-2baac181303c | cedip_febar_catalog.gold.dim_contact | 1449 | 2026-11-27T16:14:56.942Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.fct_jbp_commitment | 1098 | 2026-11-27T14:01:25.829Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.fct_campaign | 17508 | 2026-11-27T14:01:18.942Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.fct_jbp_pipeline | 318 | 2026-11-27T14:01:08.231Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.fct_campaign_stage | 94380 | 2026-11-27T14:01:07.338Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.dim_advertiser | 420 | 2026-11-27T14:00:56.619Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.data_freshness | 1 | 2026-11-27T14:00:40.746Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.dim_seller | 128 | 2026-11-27T14:00:40.399Z |
+| 9eed7e3b-5fbd-41ee-a412-833dfb00f431 | cedip_febar_catalog.gold.dim_contact | 1449 | 2026-11-27T14:00:39.494Z |
 | 7a5b56ea-b82f-4137-9132-cbb693de44e2 | cedip_febar_catalog.gold.fct_jbp_commitment | 1098 | 2026-11-27T13:09:03.569Z |
 | 7a5b56ea-b82f-4137-9132-cbb693de44e2 | cedip_febar_catalog.gold.fct_campaign | 17508 | 2026-11-27T13:08:56.940Z |
 | 7a5b56ea-b82f-4137-9132-cbb693de44e2 | cedip_febar_catalog.gold.fct_jbp_pipeline | 318 | 2026-11-27T13:08:48.652Z |
@@ -167,24 +185,8 @@ GROUP BY ALL ORDER BY finished_at DESC, output_rows DESC
 | 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.fct_campaign | 17509 | 2026-11-27T12:23:02.937Z |
 | 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.fct_jbp_pipeline | 318 | 2026-11-27T12:22:53.681Z |
 | 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.fct_campaign_stage | 94311 | 2026-11-27T12:22:52.940Z |
-| 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.data_freshness | 1 | 2026-11-27T12:22:40.971Z |
-| 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.dim_advertiser | 420 | 2026-11-27T12:22:40.939Z |
-| 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.dim_seller | 128 | 2026-11-27T12:22:23.349Z |
-| 0ef30203-2f2f-4fe7-8f37-1df421e7f006 | cedip_febar_catalog.gold.dim_contact | 1449 | 2026-11-27T12:22:18.002Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.fct_jbp_commitment | 1098 | 2026-11-27T11:51:03.989Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.fct_campaign | 17507 | 2026-11-27T11:50:57.763Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.fct_jbp_pipeline | 318 | 2026-11-27T11:50:49.775Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.fct_campaign_stage | 94218 | 2026-11-27T11:50:48.869Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.dim_advertiser | 420 | 2026-11-27T11:50:38.290Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.data_freshness | 1 | 2026-11-27T11:50:21.246Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.dim_contact | 1449 | 2026-11-27T11:50:21.229Z |
-| 49bffa60-a49e-41aa-b4f2-a2816e293330 | cedip_febar_catalog.gold.dim_seller | 128 | 2026-11-27T11:50:20.650Z |
-| bc16affb-d103-4597-893b-dcd0c1346357 | cedip_febar_catalog.gold.fct_jbp_commitment | 1098 | 2026-11-27T11:35:34.329Z |
-| bc16affb-d103-4597-893b-dcd0c1346357 | cedip_febar_catalog.gold.fct_campaign | 17507 | 2026-11-27T11:35:31.338Z |
-| bc16affb-d103-4597-893b-dcd0c1346357 | cedip_febar_catalog.gold.fct_campaign_stage | 94218 | 2026-11-27T11:35:27.494Z |
-| bc16affb-d103-4597-893b-dcd0c1346357 | cedip_febar_catalog.gold.fct_jbp_pipeline | 318 | 2026-11-27T11:35:26.886Z |
 
-_4 more rows not shown_
+_20 more rows not shown_
 
 ### Data quality expectations (pipeline event log): passed / failed records per rule
 

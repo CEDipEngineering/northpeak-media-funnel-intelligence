@@ -1,8 +1,32 @@
 # Lakeflow Jobs: end-to-end runs
 
-_Collected 2026-11-27 14:05 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 16:29 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 Job **npm-funnel-e2e** (`433773598036188`): one DAG for the whole data journey.
+
+The runs cited in the README are the SUCCESS runs (all exported with outputs under `notebooks_executed/`). FAILED or CANCELED runs below are development attempts, each followed by a fix: training on labels with nulls and decimal dtypes, a scoring type error, a missing MLflow dependency on serverless, and a tag value rejected by the account tag policy (fixed with a repair run). They are kept for transparency.
+
+## Run 196557294913953: SUCCESS · 2026-11-27 16:12 UTC · params {'mode': 'increment', 'increment_date': '2026-11-26', 'retrain': 'true'}
+
+https://fe-sandbox-cedip-febar.cloud.databricks.com/?o=7474650286343990#job/433773598036188/run/196557294913953
+
+| task | state | duration (s) |
+|---|---|---|
+| governance_policies | SUCCESS | 28 |
+| land_extracts | SUCCESS | 59 |
+| ingest_to_gold | SUCCESS | 122 |
+| genai_enrich_notes | SUCCESS | 32 |
+| governance_grants_tags | FAILED | 46 |
+| build_features | SUCCESS | 20 |
+| governance_grants_tags | FAILED | 29 |
+| retrain_requested | SUCCESS | 1 |
+| train_model | SUCCESS | 83 |
+| score_campaigns | SUCCESS | 60 |
+| publish_gold_and_serving | UPSTREAM_FAILED | 0 |
+| refresh_lakebase | UPSTREAM_FAILED | 0 |
+| governance_grants_tags | SUCCESS | 37 |
+| publish_gold_and_serving | SUCCESS | 43 |
+| refresh_lakebase | SUCCESS | 61 |
 
 ## Run 183143397519947: SUCCESS · 2026-11-27 13:58 UTC · params {'mode': 'increment', 'increment_date': '2026-11-27', 'retrain': 'false'}
 

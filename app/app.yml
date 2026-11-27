@@ -10,3 +10,7 @@ env:
     valueFrom: llm
   - name: CURRENT_FISCAL_YEAR
     value: FY27
+  - name: DATABRICKS_WAREHOUSE_ID
+    valueFrom: sql-warehouse
+  - name: NPM_CATALOG
+    value: cedip_febar_catalog

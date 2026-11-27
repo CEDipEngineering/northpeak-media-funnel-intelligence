@@ -14,16 +14,19 @@ Live) **and actually spend**. Campaigns stall quietly, and the unspent commitmen
 |---|---|---|---|
 | Committed (won JBPs) | $1.39B | $1.67B | **$2.05B** |
 | Commit realization (delivered ÷ committed) | 81.5% | 79.3% | **78.4%** |
-| Leakage | $257M | $346M | **$444M** |
+| Leakage | $257M | $346M | **$443M** |
 
 **What the platform found** (all from the data, see `evidence/`):
 - Leakage starts at **Proposal & Measurement**. Clean-room closed-loop campaigns convert **84.5% vs 94.1%** (standard reporting) at C3 and take **31 vs 14 days**. Clean-room demand grew from **17% → 37%** of campaigns.
 - **211 open campaigns** have a blocker that only appears in seller notes. The CRM blocker field is empty. 78% of today's high-risk campaigns are still marked *Green* by their seller.
-- **$55.4M of revenue is at risk right now** across 1,364 open campaigns. It's ranked and explained per seller.
+- **$54.5M of revenue is at risk right now** across 1,364 open campaigns. It's ranked and explained per seller.
 
 **Value (estimated from a held-out back-test):** the model flags **49% of the budget that is eventually lost**, a median **63 days**
-before the loss. If sellers rescue only 1 in 4 flagged campaigns, NorthPeak recovers **≈ $50M of media revenue a year (+2.5 pts
-realization, ≈ $38M contribution)**, plus ~17k seller hours a year no longer spent on pipeline prep. At a 15% save rate it's still ~$30M.
+before the loss. If sellers rescue 15–25% of flagged campaigns, NorthPeak gains **$18–30M of net new media revenue a year**
+(up to +1.4 pts realization, ≈ $22M contribution at 25%). That is after removing the 23% of lost budget that already comes back
+through replacement campaigns and normal under-delivery. Against a naive "chase the biggest budgets" list of the same size, the
+model flags 49% vs 29% of lost dollars at 22% vs 15% precision. The save rate is the one assumption, and the East pilot measures it.
+Running the whole platform so far (3-year history, 40k AI note reads, training) cost ≈ $21 at list price.
 
 **Who it's for:** SVP & GM NorthPeak Media+ (executive sponsor: realization, forecast) · VP Ad Sales & RevOps (domain owner: conversion, cycle time, seller productivity) · 120 Account Directors (the work queue).
 
@@ -60,22 +63,22 @@ gold.campaign_360 · gold.jbp_commit_forecast  ──► [Genie] space over metr
 | Required stage | Implementation | Code | Execution evidence |
 |---|---|---|---|
 | **Lakeflow**: ingest | Declarative pipeline `npm-sfdc-to-gold` (Python + SQL), Auto Loader, AUTO CDC, expectations. Job `npm-funnel-e2e` (11 tasks, conditional retrain) | [`src/pipeline/`](src/pipeline), [`resources/`](resources) | [`evidence/02_lakeflow_pipeline.md`](evidence/02_lakeflow_pipeline.md), [`evidence/09_job_runs.md`](evidence/09_job_runs.md) |
-| **Unity Catalog**: govern | Account groups and SPs, row filter `ops.region_filter` (data-driven), masks `ops.mask_email/phone`, grants, tags, lineage, metric views. **Proven with the same SQL as builder vs an East-seller principal** (seller sees East only, PII masked) | [`src/notebooks/02_governance.py`](src/notebooks/02_governance.py), [`scripts/setup_identity.py`](scripts/setup_identity.py) | [`evidence/01_identity.md`](evidence/01_identity.md), [`evidence/03_unity_catalog.md`](evidence/03_unity_catalog.md) |
+| **Unity Catalog**: govern | Account groups and SPs, row filter `ops.region_filter` (data-driven) on every seller-readable fact table, masks `ops.mask_email/phone`, table-level seller grants, governed tags, lineage, metric views. **Proven with the same SQL as builder vs an East-seller principal** (seller sees East only, PII masked, ungoverned tables denied) | [`src/notebooks/02_governance.py`](src/notebooks/02_governance.py), [`scripts/setup_identity.py`](scripts/setup_identity.py) | [`evidence/01_identity.md`](evidence/01_identity.md), [`evidence/03_unity_catalog.md`](evidence/03_unity_catalog.md), [`evidence/_row_filter_as_seller.md`](evidence/_row_filter_as_seller.md) |
 | **Lakebase**: serve | Autoscaling project `npm-funnel`, 4 synced tables, native `app.seller_actions`, CDF back to Delta | [`resources/lakebase*.yml`](resources), [`src/notebooks/08_refresh_lakebase.py`](src/notebooks/08_refresh_lakebase.py) | [`evidence/06_lakebase.md`](evidence/06_lakebase.md) |
 | **ML + GenAI**: intelligence | `ai_query` note enrichment. Point-in-time features. LightGBM in MLflow + UC registry. SHAP drivers. Back-test. Claude drafting in app | [`src/notebooks/03`–`07`](src/notebooks) | [`evidence/04_ml.md`](evidence/04_ml.md), [`evidence/05_genai.md`](evidence/05_genai.md) |
 | **Genie**: NL query | Space "NorthPeak Media+ Ad Sales Funnel" (metric views + gold, instructions, example SQL, benchmarks), deployed from the bundle | [`scripts/build_genie_space.py`](scripts/build_genie_space.py), [`resources/genie/`](resources/genie) | [`evidence/07_genie.md`](evidence/07_genie.md) |
-| **Databricks App**: surface | `npm-command-center` (apx: React/Tailwind/shadcn + FastAPI), OBO Genie, Lakebase read/write | [`app/`](app) | [`evidence/08_app.md`](evidence/08_app.md) |
+| **Databricks App**: surface | `npm-command-center` (apx: React/Tailwind/shadcn + FastAPI), OBO Genie, Lakebase read/write. **Region scope enforced server-side**: each caller's regions come from the UC row filter, queried as the user (`backend/scope.py`) | [`app/`](app) | [`evidence/08_app.md`](evidence/08_app.md), [`evidence/_app_scope_as_seller.md`](evidence/_app_scope_as_seller.md) |
 
 **Executed notebooks with their real outputs** (exported from the job runs, `.ipynb` + readable `.md`):
-[`notebooks_executed/1_initial_backfill`](notebooks_executed/1_initial_backfill) · [`1b_genai_notes_backfill`](notebooks_executed/1b_genai_notes_backfill) · [`2_daily_run_with_retrain`](notebooks_executed/2_daily_run_with_retrain) (all 11 tasks SUCCESS, model retrained) · [`3_daily_run_after_rls_fix`](notebooks_executed/3_daily_run_after_rls_fix) (daily run, retrain skipped by the condition task).
+[`notebooks_executed/1_initial_backfill`](notebooks_executed/1_initial_backfill) · [`1b_genai_notes_backfill`](notebooks_executed/1b_genai_notes_backfill) · [`2_daily_run_with_retrain`](notebooks_executed/2_daily_run_with_retrain) (all 11 tasks SUCCESS, model retrained) · [`3_daily_run_after_rls_fix`](notebooks_executed/3_daily_run_after_rls_fix) (daily run, retrain skipped by the condition task) · [`4_daily_run_after_review_fixes`](notebooks_executed/4_daily_run_after_review_fixes) (retrain + baseline-aware back-test, table-level grants, notes row filter).
 
 ## 4. Key results (from the evidence files)
 
 - **Pipeline:** 17,508 campaigns · 92k stage events · 337k activities · 0.95M daily delivery rows. Expectations dropped 9 negative-budget and 5 orphan campaign records per pass. Daily increments upserted via AUTO CDC, FY28 JBP changes kept as SCD2 versions.
-- **GenAI:** 40,444 notes enriched by Claude (4 unparseable, retried automatically). Blockers found on 9.2k notes. A live Claude next-step draft is in `evidence/05_genai.md`.
-- **ML:** test ROC AUC **0.76** (LR baseline 0.75), top-decile stall rate **2.4×** average, back-test: 49% of lost $ flagged, 63-day median lead. The model is `cedip_febar_catalog.ml.campaign_advance_model@champion`.
+- **GenAI:** 40,554 notes enriched by Claude (unparseable responses are retried on the next run). Blockers found on 9.2k notes. A live Claude next-step draft is in `evidence/05_genai.md`.
+- **ML:** test ROC AUC **0.76** (LR baseline 0.75, so LightGBM is kept for its SHAP drivers rather than accuracy), top-decile stall rate **2.4×** average, back-test: 49% of lost $ flagged (budget-only list: 29%), 63-day median lead. The model is `cedip_febar_catalog.ml.campaign_advance_model@champion`.
 - **Genie:** 6/6 benchmark questions answered from the metric views, consistent with the cockpit (for example, FY27 forecast realization 78.4%).
-- **Lakebase / App:** all API routes HTTP 200. Seller actions written through the app appear in Postgres and replicate to Delta through Lakebase CDF.
+- **Lakebase / App:** all API routes HTTP 200. The East-seller principal gets East only through the app (491 campaigns, $18.9M at risk), HTTP 403 for West, 404 for a West campaign id. Seller actions written through the app appear in Postgres and replicate to Delta through Lakebase CDF.
 
 ## 5. Decisions and trade-offs (top 6, full list in [`docs/DECISIONS.md`](docs/DECISIONS.md))
 
@@ -85,6 +88,7 @@ gold.campaign_360 · gold.jbp_commit_forecast  ──► [Genie] space over metr
 4. **AI-read blockers feed the model**: one signal chain (notes → GenAI → features → risk → action), not two disconnected demos.
 5. **Lakebase for serving + write-back**, warehouse for analytics/Genie. Synced tables plus CDF instead of custom ETL.
 6. **Nightly batch scoring** instead of an always-on endpoint: cheap and consistent across app, Genie and Lakebase.
+7. **One region policy everywhere**: the UC row filter governs SQL and Genie, and the app asks UC (as the user) for the caller's regions instead of keeping its own copy.
 
 Architecture (as built): [`docs/architecture.html`](docs/architecture.html) · How AI was used to build this: [`docs/AI_WORKFLOW.md`](docs/AI_WORKFLOW.md)
 

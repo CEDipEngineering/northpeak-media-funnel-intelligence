@@ -46,12 +46,16 @@ def describe(f, r):
     if f == "days_since_last_activity":
         return f"No seller activity for {v:.0f} days"
     if f in ("activities_14d", "activities_30d"):
-        return f"Only {int(v)} touchpoints in the last {14 if f.endswith('14d') else 30} days"
+        n, w = int(v), 14 if f.endswith('14d') else 30
+        return f"No touchpoints in the last {w} days" if n == 0 else f"{n} touchpoint{'s' if n != 1 else ''} in the last {w} days"
     if f == "meetings_30d":
         return f"{int(v)} meetings with the brand in 30 days"
     if f == "measurement_path":
-        return {"Clean Room Closed-Loop": "Clean-room closed-loop measurement not yet agreed",
-                "Incrementality Test": "Incrementality test design pending"}.get(v, "Standard reporting path")
+        early = int(r.stage_order) <= 3  # measurement design is settled by the end of C3
+        return {"Clean Room Closed-Loop": "Clean-room closed-loop measurement not yet agreed" if early
+                else "Clean-room closed-loop measurement (slower path)",
+                "Incrementality Test": "Incrementality test design pending" if early
+                else "Incrementality test measurement"}.get(v, "Standard reporting path")
     if f == "ai_latest_blocker":
         return f"Notes flag blocker: {v}" if v != "None" else "No blocker mentioned in notes"
     if f == "ai_blocker_notes":
@@ -116,7 +120,16 @@ c5 = spark.sql(f"""
   LEFT JOIN (SELECT campaign_id, max_by(blocker_category, note_created_at) AS blocker_category
              FROM {CATALOG}.gold.note_insights WHERE blocker_category <> 'None' GROUP BY 1) n ON n.campaign_id = c.campaign_id
   WHERE c.stage = 'C5 - IO Signed'""").toPandas()
-c5["p_advance"] = np.where(c5.blocker == "Creative Delays", hist * 0.72, hist)
+# Signed campaigns with a creative blocker go live less often: use the observed C5 rate for those campaigns.
+hist_creative = spark.sql(f"""
+  SELECT avg(CASE WHEN s.stage_outcome = 'Advanced' THEN 1.0 ELSE 0.0 END) AS r
+  FROM {CATALOG}.gold.fct_campaign_stage s
+  JOIN (SELECT DISTINCT campaign_id FROM {CATALOG}.gold.note_insights WHERE blocker_category = 'Creative Delays') n
+    ON n.campaign_id = s.campaign_id
+  WHERE s.stage_order = 5 AND s.stage_outcome <> 'Open'""").first().r
+hist_creative = float(hist_creative) if hist_creative is not None else hist
+print(f"C5 -> Live rate: all {hist:.3f}, with creative-delay notes {hist_creative:.3f}")
+c5["p_advance"] = np.where(c5.blocker == "Creative Delays", hist_creative, hist)
 c5["stage_order"] = 5
 c5["driver_1"] = np.where(c5.blocker == "Creative Delays", "Notes flag creative delays before launch",
                           np.where(c5.creative_status != "Ready", f"Creative status not ready", None))

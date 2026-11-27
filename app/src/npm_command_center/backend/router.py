@@ -4,6 +4,8 @@ Reads   : Lakebase synced tables (schema `lakebase`): sub-10ms operational reads
 Writes  : Lakebase native table `app.seller_actions`: seller write-back, replicated to the lakehouse.
 AI      : Foundation Model API (Claude) for next-step drafting; Genie Conversation API (on behalf of the user,
           so Unity Catalog row filters apply) for natural-language questions.
+Access  : every data route takes `ScopeDep` (see scope.py): the caller's regions come from the UC row filter,
+          evaluated as the user, and are enforced server-side. The browser's region picker can only narrow it.
 """
 from __future__ import annotations
 
@@ -20,6 +22,7 @@ from sqlmodel import Session, col, select, text
 
 from .core import Dependencies, create_router
 from .core._config import logger
+from .scope import ScopeDep
 from .models import (
     BreakdownRow, CampaignDetailOut, DraftOut, FunnelOut, FunnelStage, GenieAnswerOut, GenieAskIn, JbpRow, KpiOut,
     MeOut, QueueItem, QueueOut, RealizationPoint, SellerAction, SellerActionIn, SellerActionOut, SellerOut, VersionOut,
@@ -37,8 +40,18 @@ def rows(session: Session, sql: str, **params) -> list[dict[str, Any]]:
     return [dict(r._mapping) for r in res]
 
 
-def region_clause(region: str | None, col: str = "sales_region") -> tuple[str, dict]:
-    return (f" AND {col} = :region", {"region": region}) if region else ("", {})
+def region_clause(regions: list[str] | None, col: str = "sales_region") -> tuple[str, dict]:
+    """SQL fragment restricting rows to the caller's resolved regions (None = every region)."""
+    return (f" AND {col} = ANY(:regions)", {"regions": regions}) if regions is not None else ("", {})
+
+
+FY_RE = re.compile(r"^FY\d{2}$")
+
+
+def check_fy(fiscal_year: str) -> str:
+    if not FY_RE.match(fiscal_year):
+        raise HTTPException(400, "fiscal_year must look like FY27")
+    return fiscal_year
 
 
 # ---------------------------------------------------------------- meta / persona
@@ -48,19 +61,20 @@ async def version():
 
 
 @router.get("/me", response_model=MeOut, operation_id="me")
-def me(headers: Dependencies.Headers, session: Dependencies.Session):
+def me(headers: Dependencies.Headers, session: Dependencies.Session, scope: ScopeDep):
     email = (headers.user_email or "").lower() or None
     seller = None
     if email:
         r = rows(session, f"SELECT * FROM {SCHEMA}.seller_directory WHERE seller_email = :e", e=email)
         seller = SellerOut(**r[0]) if r else None
-    return MeOut(email=email, display_name=headers.user_name, persona="seller" if seller else "leadership",
-                 seller=seller)
+    return MeOut(email=email, display_name=headers.user_name,
+                 persona="leadership" if scope.all_regions else "seller", seller=seller,
+                 regions=list(scope.regions), all_regions=scope.all_regions)
 
 
 @router.get("/sellers", response_model=list[SellerOut], operation_id="listSellers")
-def list_sellers(session: Dependencies.Session, region: str | None = None):
-    rc, p = region_clause(region)
+def list_sellers(session: Dependencies.Session, scope: ScopeDep, region: str | None = None):
+    rc, p = region_clause(scope.resolve(region))
     return [SellerOut(**r) for r in rows(session, f"""
         SELECT d.* FROM {SCHEMA}.seller_directory d
         WHERE d.seller_title <> 'Regional Sales Director' {rc}
@@ -70,8 +84,10 @@ def list_sellers(session: Dependencies.Session, region: str | None = None):
 
 # ---------------------------------------------------------------- exec cockpit
 @router.get("/exec/kpis", response_model=KpiOut, operation_id="execKpis")
-def exec_kpis(session: Dependencies.Session, fiscal_year: str = CURRENT_FY, region: str | None = None):
-    rc, p = region_clause(region)
+def exec_kpis(session: Dependencies.Session, scope: ScopeDep, fiscal_year: str = CURRENT_FY,
+              region: str | None = None):
+    check_fy(fiscal_year)
+    rc, p = region_clause(scope.resolve(region))
     r = rows(session, f"""
         SELECT coalesce(sum(committed_amount),0) committed, coalesce(sum(delivered_spend),0) delivered,
                coalesce(sum(forecast_delivered),0) forecast_delivered, coalesce(sum(leakage_forecast),0) leakage_forecast,
@@ -96,8 +112,8 @@ def exec_kpis(session: Dependencies.Session, fiscal_year: str = CURRENT_FY, regi
 
 
 @router.get("/exec/realization-trend", response_model=list[RealizationPoint], operation_id="execRealizationTrend")
-def realization_trend(session: Dependencies.Session, region: str | None = None):
-    rc, p = region_clause(region)
+def realization_trend(session: Dependencies.Session, scope: ScopeDep, region: str | None = None):
+    rc, p = region_clause(scope.resolve(region))
     out = []
     for r in rows(session, f"""
         SELECT fiscal_year, sum(committed_amount) c, sum(delivered_spend) d, sum(forecast_delivered) f,
@@ -111,11 +127,12 @@ def realization_trend(session: Dependencies.Session, region: str | None = None):
 
 
 @router.get("/exec/breakdown", response_model=list[BreakdownRow], operation_id="execBreakdown")
-def breakdown(session: Dependencies.Session, by: str = "category", fiscal_year: str = CURRENT_FY,
+def breakdown(session: Dependencies.Session, scope: ScopeDep, by: str = "category", fiscal_year: str = CURRENT_FY,
               region: str | None = None):
     if by not in {"category", "sales_region", "advertiser_tier", "seller_name"}:
         raise HTTPException(400, "unsupported dimension")
-    rc, p = region_clause(region)
+    check_fy(fiscal_year)
+    rc, p = region_clause(scope.resolve(region))
     return [BreakdownRow(**r) for r in rows(session, f"""
         SELECT {by} AS dimension, sum(committed_amount) committed,
                sum(forecast_delivered) / nullif(sum(committed_amount),0) forecast_realization,
@@ -126,8 +143,9 @@ def breakdown(session: Dependencies.Session, by: str = "category", fiscal_year: 
 
 
 @router.get("/exec/funnel", response_model=list[FunnelOut], operation_id="execFunnel")
-def funnel(session: Dependencies.Session, fiscal_year: str = CURRENT_FY, region: str | None = None):
-    rc, p = region_clause(region)
+def funnel(session: Dependencies.Session, scope: ScopeDep, fiscal_year: str = CURRENT_FY, region: str | None = None):
+    check_fy(fiscal_year)
+    rc, p = region_clause(scope.resolve(region))
     data = rows(session, f"""
         SELECT measurement_path, stage, stage_order, sum(stage_entries)::int entries, sum(advanced)::int advanced,
                sum(lost)::int lost, sum(budget_lost) budget_lost,
@@ -145,8 +163,10 @@ def funnel(session: Dependencies.Session, fiscal_year: str = CURRENT_FY, region:
 
 
 @router.get("/exec/top-jbps", response_model=list[JbpRow], operation_id="execTopJbps")
-def top_jbps(session: Dependencies.Session, fiscal_year: str = CURRENT_FY, region: str | None = None, limit: int = 12):
-    rc, p = region_clause(region)
+def top_jbps(session: Dependencies.Session, scope: ScopeDep, fiscal_year: str = CURRENT_FY, region: str | None = None,
+             limit: int = Query(12, ge=1, le=100)):
+    check_fy(fiscal_year)
+    rc, p = region_clause(scope.resolve(region))
     return [JbpRow(**r) for r in rows(session, f"""
         SELECT jbp_id, jbp_name, advertiser_name, category, sales_region, seller_name, committed_amount, delivered_spend,
                forecast_realization, leakage_forecast, revenue_at_risk_open, high_risk_campaigns
@@ -164,44 +184,47 @@ QUEUE_SQL = f"""
 
 
 @router.get("/queue", response_model=QueueOut, operation_id="workQueue")
-def work_queue(session: Dependencies.Session, seller_id: str | None = None, region: str | None = None,
-               risk_tier: str | None = None, limit: int = Query(50, le=500)):
+def work_queue(session: Dependencies.Session, scope: ScopeDep, seller_id: str | None = None,
+               region: str | None = None, risk_tier: str | None = None, limit: int = Query(50, ge=1, le=500)):
     where, p = ["true"], {}
+    regions = scope.resolve(region)
+    if regions is not None:
+        where.append("q.sales_region = ANY(:regions)"); p["regions"] = regions
     if seller_id:
         where.append("q.seller_id = :sid"); p["sid"] = seller_id
-    if region:
-        where.append("q.sales_region = :region"); p["region"] = region
     if risk_tier:
         where.append("q.risk_tier = :tier"); p["tier"] = risk_tier
     w = " AND ".join(where)
     agg = rows(session, f"""SELECT count(*) n, coalesce(sum(revenue_at_risk),0) rar, count(*) FILTER (WHERE risk_tier='High') hi
                             FROM {SCHEMA}.seller_work_queue q WHERE {w}""", **p)[0]
     items = rows(session, QUEUE_SQL + f" WHERE {w} ORDER BY q.revenue_at_risk DESC LIMIT :lim", lim=limit, **p)
-    scope = f"seller {seller_id}" if seller_id else (f"region {region}" if region else "all regions")
-    return QueueOut(scope=scope, total_open=agg["n"], total_revenue_at_risk=agg["rar"], high_risk=agg["hi"],
+    label = f"seller {seller_id}" if seller_id else (f"region {region}" if region else
+                                                     ("all regions" if regions is None else "region " + ", ".join(regions)))
+    return QueueOut(scope=label, total_open=agg["n"], total_revenue_at_risk=agg["rar"], high_risk=agg["hi"],
                     items=[QueueItem(**i) for i in items])
 
 
-def _campaign(session: Session, campaign_id: str) -> dict:
-    r = rows(session, QUEUE_SQL + " WHERE q.campaign_id = :cid", cid=campaign_id)
-    if not r:
-        raise HTTPException(404, "campaign not in open work queue")
+def _campaign(session: Session, campaign_id: str, scope) -> dict:
+    rc, p = region_clause(scope.resolve(None), "q.sales_region")
+    r = rows(session, QUEUE_SQL + f" WHERE q.campaign_id = :cid {rc}", cid=campaign_id, **p)
+    if not r:  # same answer for "does not exist" and "outside your region": no information leak
+        raise HTTPException(404, "campaign not in your open work queue")
     return r[0]
 
 
 @router.get("/campaigns/{campaign_id}", response_model=CampaignDetailOut, operation_id="getCampaign")
-def get_campaign(campaign_id: str, session: Dependencies.Session):
-    item = _campaign(session, campaign_id)
+def get_campaign(campaign_id: str, session: Dependencies.Session, scope: ScopeDep):
+    item = _campaign(session, campaign_id, scope)
     acts = session.exec(select(SellerAction).where(SellerAction.campaign_id == campaign_id)
                         .order_by(col(SellerAction.created_at).desc())).all()
     return CampaignDetailOut(item=QueueItem(**item), actions=[SellerActionOut(**a.model_dump()) for a in acts])
 
 
 @router.post("/campaigns/{campaign_id}/actions", response_model=SellerActionOut, operation_id="logAction")
-def log_action(campaign_id: str, body: SellerActionIn, session: Dependencies.Session, headers: Dependencies.Headers):
-    c = _campaign(session, campaign_id)
+def log_action(campaign_id: str, body: SellerActionIn, session: Dependencies.Session, scope: ScopeDep):
+    c = _campaign(session, campaign_id, scope)
     a = SellerAction(campaign_id=campaign_id, campaign_name=c["campaign_name"], advertiser_name=c["advertiser_name"],
-                     seller_id=c["seller_id"], actor_email=headers.user_email or "local-dev", action_type=body.action_type,
+                     seller_id=c["seller_id"], actor_email=scope.email, action_type=body.action_type,
                      note=body.note, ai_recommendation=c["recommended_action"], ai_draft_used=body.ai_draft_used,
                      risk_score_at_action=c["risk_score"], revenue_at_risk_at_action=c["revenue_at_risk"])
     session.add(a)
@@ -212,15 +235,21 @@ def log_action(campaign_id: str, body: SellerActionIn, session: Dependencies.Ses
 
 
 @router.get("/actions/recent", response_model=list[SellerActionOut], operation_id="recentActions")
-def recent_actions(session: Dependencies.Session, limit: int = 20):
-    acts = session.exec(select(SellerAction).order_by(col(SellerAction.created_at).desc()).limit(limit)).all()
+def recent_actions(session: Dependencies.Session, scope: ScopeDep, limit: int = Query(20, ge=1, le=200)):
+    q = select(SellerAction)
+    regions = scope.resolve(None)
+    if regions is not None:
+        ids = [r["seller_id"] for r in rows(
+            session, f"SELECT seller_id FROM {SCHEMA}.seller_directory WHERE sales_region = ANY(:regions)", regions=regions)]
+        q = q.where(col(SellerAction.seller_id).in_(ids))
+    acts = session.exec(q.order_by(col(SellerAction.created_at).desc()).limit(limit)).all()
     return [SellerActionOut(**a.model_dump()) for a in acts]
 
 
 # ---------------------------------------------------------------- GenAI: next-step draft
 @router.post("/campaigns/{campaign_id}/draft", response_model=DraftOut, operation_id="draftNextStep")
-def draft_next_step(campaign_id: str, session: Dependencies.Session, ws: Dependencies.Client):
-    c = _campaign(session, campaign_id)
+def draft_next_step(campaign_id: str, session: Dependencies.Session, ws: Dependencies.Client, scope: ScopeDep):
+    c = _campaign(session, campaign_id, scope)
     facts = {k: (str(v) if isinstance(v, (datetime,)) else v) for k, v in c.items()
              if k in ("campaign_name", "advertiser_name", "category", "stage", "days_in_current_stage", "ad_product",
                       "measurement_path", "primary_competitor", "planned_budget", "flight_start", "flight_end",
@@ -234,8 +263,12 @@ def draft_next_step(campaign_id: str, session: Dependencies.Session, ws: Depende
         "a specific next meeting. No placeholders other than [Contact first name].\n"
         'Respond as JSON: {"plan": "...", "email_subject": "...", "email_body": "..."}\n\n'
         f"FACTS: {json.dumps(facts, default=str)}")
-    resp = ws.serving_endpoints.query(name=LLM_ENDPOINT, max_tokens=1500,
-                                      messages=[ChatMessage(role=ChatMessageRole.USER, content=prompt)])
+    try:
+        resp = ws.serving_endpoints.query(name=LLM_ENDPOINT, max_tokens=1500,
+                                          messages=[ChatMessage(role=ChatMessageRole.USER, content=prompt)])
+    except Exception as e:  # endpoint throttled / unavailable: tell the UI, don't 500
+        logger.warning(f"draft failed for {campaign_id}: {type(e).__name__}: {str(e)[:200]}")
+        raise HTTPException(503, "the drafting model is unavailable right now, try again in a minute")
     content: Any = resp.choices[0].message.content if resp.choices and resp.choices[0].message else ""
     if isinstance(content, list):  # some models return content blocks
         content = "".join(b.get("text", "") if isinstance(b, dict) else str(b) for b in content)
@@ -254,11 +287,10 @@ def draft_next_step(campaign_id: str, session: Dependencies.Session, ws: Depende
 def ask_genie(body: GenieAskIn, headers: Dependencies.Headers, ws: Dependencies.Client):
     if not GENIE_SPACE_ID:
         raise HTTPException(503, "GENIE_SPACE_ID not configured")
-    if headers.token:
-        g, identity = WorkspaceClient(host=ws.config.host, token=headers.token.get_secret_value(), auth_type="pat"), \
-            f"user:{headers.user_email}"
-    else:
-        g, identity = ws, "app-service-principal"
+    if not headers.token:  # never fall back to the app's own identity: Genie must run as the user so row filters apply
+        raise HTTPException(401, "Genie needs your identity; no user token on the request")
+    g = WorkspaceClient(host=ws.config.host, token=headers.token.get_secret_value(), auth_type="pat")
+    identity = f"user:{headers.user_email}"
     if body.conversation_id:
         msg = g.genie.create_message_and_wait(GENIE_SPACE_ID, body.conversation_id, body.question)
     else:

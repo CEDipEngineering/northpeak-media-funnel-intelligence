@@ -38,17 +38,35 @@ CREATE TABLE IF NOT EXISTS gold.note_insights (
   sentiment STRING COMMENT 'AI-assessed advertiser engagement: Positive / Neutral / Negative',
   competitor_mentioned STRING COMMENT 'Competing retail media network named in the note, if any',
   summary STRING COMMENT 'AI one-line summary for managers',
-  model STRING, enriched_at TIMESTAMP)
-COMMENT 'Seller call/meeting notes enriched by Claude via ai_query: blocker, sentiment, competitor, summary.'
+  model STRING, enriched_at TIMESTAMP,
+  sales_region STRING COMMENT 'Sales region of the campaign (row filter column)')
+WITH ROW FILTER ops.region_filter ON (sales_region)
+COMMENT 'Seller call/meeting notes enriched by Claude via ai_query: blocker, sentiment, competitor, summary. Rows filtered by sales region.'
 TBLPROPERTIES (delta.enableChangeDataFeed = true)
 """)
+
+# Governance for tables created before the region column existed: add it, backfill it, attach the row filter.
+if "sales_region" not in [f.name for f in spark.table("gold.note_insights").schema]:
+    spark.sql("ALTER TABLE gold.note_insights ADD COLUMN sales_region STRING COMMENT 'Sales region of the campaign (row filter column)'")
+spark.sql("""
+  MERGE INTO gold.note_insights t
+  USING (SELECT c.Id AS campaign_id, a.Sales_Region__c AS sales_region
+         FROM silver.sfdc_media_campaign c JOIN silver.sfdc_account a ON c.Account__c = a.Id) s
+  ON t.campaign_id = s.campaign_id
+  WHEN MATCHED AND t.sales_region IS DISTINCT FROM s.sales_region THEN UPDATE SET t.sales_region = s.sales_region""")
+spark.sql("ALTER TABLE gold.note_insights SET ROW FILTER ops.region_filter ON (sales_region)")
+# Sellers read governed gold objects table by table (no schema-wide SELECT, see 02_governance).
+for g in [f"cedip_npm_sellers_{r}" for r in ("east", "central", "west", "canada")]:
+    spark.sql(f"GRANT SELECT ON TABLE gold.note_insights TO `{g}`")
 
 # COMMAND ----------
 
 new_notes = spark.sql("""
   SELECT t.Id AS note_id, t.WhatId AS campaign_id, t.OwnerId AS seller_id, t.CreatedDate AS note_created_at,
-         t.Description AS note_text
+         t.Description AS note_text, a.Sales_Region__c AS sales_region
   FROM silver.sfdc_task t
+  LEFT JOIN silver.sfdc_media_campaign c ON c.Id = t.WhatId
+  LEFT JOIN silver.sfdc_account a ON a.Id = c.Account__c
   LEFT ANTI JOIN gold.note_insights n ON n.note_id = t.Id
   WHERE t.Description IS NOT NULL
 """)
@@ -82,7 +100,7 @@ if n_new:
                       F.initcap("j.sentiment").alias("sentiment"),
                       F.when(F.lower("j.competitor_mentioned").isin("none", "null", "", "n/a"), F.lit(None)).otherwise(F.col("j.competitor_mentioned")).alias("competitor_mentioned"),
                       F.col("j.summary").alias("summary"), F.lit(MODEL).alias("model"), F.current_timestamp().alias("enriched_at"),
-                      "error"))
+                      "sales_region", "error"))
     parsed.write.mode("overwrite").saveAsTable("ops.note_insights_batch")
     errs = spark.table("ops.note_insights_batch").filter("error IS NOT NULL").count()
     spark.sql("""

@@ -7,7 +7,9 @@
 # MAGIC | `gold.campaign_360` | Genie, analysts | region row filter |
 # MAGIC | `gold.jbp_commit_forecast` | Genie, exec cockpit | region row filter |
 # MAGIC | `gold.mv_commit_realization`, `gold.mv_campaign_funnel` | Genie, app KPIs: one definition of each KPI | inherits row filters |
-# MAGIC | `serving.seller_work_queue`, `serving.campaign_360`, `serving.jbp_commit_forecast`, `serving.seller_directory` | Lakebase synced tables, then the app | read only by the app service principal; the app scopes rows by the signed-in seller's region |
+# MAGIC | `serving.seller_work_queue`, `serving.jbp_commit_forecast`, `serving.funnel_summary`, `serving.seller_directory` | Lakebase synced tables, then the app | no seller grants; the app enforces the caller's regions, resolved from the same UC row filter |
+# MAGIC
+# MAGIC Row filters are declared inside each `CREATE OR REPLACE TABLE`, so a governed table is never published unfiltered.
 
 # COMMAND ----------
 
@@ -28,6 +30,7 @@ print(f"historical delivery ratio (delivered / planned on completed campaigns): 
 
 run(f"""
 CREATE OR REPLACE TABLE gold.campaign_360
+WITH ROW FILTER ops.region_filter ON (sales_region)
 COMMENT 'One row per media campaign with everything a seller or leader needs: stage, budget, delivery, activity recency, AI note insight (blocker, sentiment, summary), model risk score with drivers, revenue at risk and the recommended next action.'
 AS WITH latest_note AS (
   SELECT campaign_id,
@@ -57,12 +60,12 @@ FROM gold.fct_campaign c
 LEFT JOIN latest_note n ON n.campaign_id = c.campaign_id
 LEFT JOIN gold.campaign_risk_score r ON r.campaign_id = c.campaign_id
 """)
-run("ALTER TABLE gold.campaign_360 SET ROW FILTER ops.region_filter ON (sales_region)")
 
 # COMMAND ----------
 
 run(f"""
 CREATE OR REPLACE TABLE gold.jbp_commit_forecast
+WITH ROW FILTER ops.region_filter ON (sales_region)
 COMMENT 'One row per won JBP / incremental commitment: committed $, delivered to date, model-based forecast of delivered spend by commitment end, forecast realization %, leakage forecast and revenue at risk in open campaigns.'
 AS WITH camp AS (
   SELECT jbp_id,
@@ -84,7 +87,6 @@ SELECT j.*,
   j.commitment_end < date(j.as_of) AS commitment_closed
 FROM gold.fct_jbp_commitment j LEFT JOIN camp c ON c.jbp_id = j.jbp_id
 """)
-run("ALTER TABLE gold.jbp_commit_forecast SET ROW FILTER ops.region_filter ON (sales_region)")
 
 # COMMAND ----------
 
@@ -191,6 +193,13 @@ measures:
   - name: budget_lost_in_stage
     expr: SUM(CASE WHEN stage_outcome = 'Lost' THEN planned_budget ELSE 0 END)
 $$""")
+
+# COMMAND ----------
+
+# Sellers read governed gold objects table by table (no schema-wide SELECT, see 02_governance).
+for t in ("campaign_360", "jbp_commit_forecast", "mv_commit_realization", "mv_campaign_funnel"):
+    for g in [f"cedip_npm_sellers_{r}" for r in ("east", "central", "west", "canada")]:
+        run(f"GRANT SELECT ON TABLE gold.{t} TO `{g}`")
 
 # COMMAND ----------
 

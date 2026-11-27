@@ -1,6 +1,6 @@
 # Lakebase: operational serving (synced tables + transactional write-back)
 
-_Collected 2026-11-27 13:27 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
+_Collected 2026-11-27 16:25 UTC from workspace `https://fe-sandbox-cedip-febar.cloud.databricks.com` by `scripts/collect_evidence.py`._
 
 ## Lakebase Autoscaling project
 
@@ -39,7 +39,7 @@ SELECT 'lakebase.seller_directory', count(*) FROM lakebase.seller_directory UNIO
 SELECT 'app.seller_actions (native OLTP)', count(*) FROM app.seller_actions
 ```
 
-_327 ms round trip from the collector (includes network)_
+_307 ms round trip from the collector (includes network)_
 
 | t | count |
 |---|---|
@@ -47,7 +47,7 @@ _327 ms round trip from the collector (includes network)_
 | lakebase.jbp_commit_forecast | 1098 |
 | lakebase.funnel_summary | 216 |
 | lakebase.seller_directory | 128 |
-| app.seller_actions (native OLTP) | 2 |
+| app.seller_actions (native OLTP) | 4 |
 
 ### App query: one seller's top-5 work queue (served from Postgres)
 
@@ -57,7 +57,7 @@ FROM lakebase.seller_work_queue WHERE seller_id = (SELECT seller_id FROM lakebas
 ORDER BY revenue_at_risk DESC LIMIT 5
 ```
 
-_312 ms round trip from the collector (includes network)_
+_309 ms round trip from the collector (includes network)_
 
 | seller_name | advertiser_name | stage | budget | risk_tier | at_risk | ai_blocker |
 |---|---|---|---|---|---|---|
@@ -74,10 +74,12 @@ SELECT created_at, actor_email, action_type, advertiser_name, left(note, 80) not
 FROM app.seller_actions ORDER BY created_at DESC LIMIT 8
 ```
 
-_315 ms round trip from the collector (includes network)_
+_313 ms round trip from the collector (includes network)_
 
 | created_at | actor_email | action_type | advertiser_name | note | ai_draft_used | at_risk |
 |---|---|---|---|---|---|---|
+| 2026-11-27 16:24:37.455377+00:00 | carlos.dip@databricks.com | acknowledged | Juniper Juice Co. |  | False | 506647.0 |
+| 2026-11-27 16:24:36.746923+00:00 | carlos.dip@databricks.com | next_step_logged | Red Canyon Cellars | Booked measurement design session with brand insights team for Tuesday; sent cle | True | 830243.0 |
 | 2026-11-27 13:15:20.361650+00:00 | carlos.dip@databricks.com | acknowledged | Juniper Juice Co. |  | False | 506647.0 |
 | 2026-11-27 13:15:19.679818+00:00 | carlos.dip@databricks.com | next_step_logged | Red Canyon Cellars | Booked measurement design session with brand insights team for Tuesday; sent cle | True | 830243.0 |
 
@@ -89,5 +91,7 @@ SELECT _pg_change_type, _pg_lsn, _timestamp AS replicated_at, created_at, actor_
 
 | _pg_change_type | _pg_lsn | replicated_at | created_at | actor_email | action_type | advertiser_name | ai_draft_used | at_risk |
 |---|---|---|---|---|---|---|---|---|
+| insert | 45569632 | 2026-11-27T16:24:37.461 | 2026-11-27T16:24:37.455Z | carlos.dip@databricks.com | acknowledged | Juniper Juice Co. | false | 506647.0 |
+| insert | 45568600 | 2026-11-27T16:24:37.314 | 2026-11-27T16:24:36.746Z | carlos.dip@databricks.com | next_step_logged | Red Canyon Cellars | true | 830243.0 |
 | insert | 39701448 | 2026-11-27T13:23:50.040 | 2026-11-27T13:15:20.361Z | carlos.dip@databricks.com | acknowledged | Juniper Juice Co. | false | 506647.0 |
 | insert | 39701448 | 2026-11-27T13:23:50.040 | 2026-11-27T13:15:19.679Z | carlos.dip@databricks.com | next_step_logged | Red Canyon Cellars | true | 830243.0 |

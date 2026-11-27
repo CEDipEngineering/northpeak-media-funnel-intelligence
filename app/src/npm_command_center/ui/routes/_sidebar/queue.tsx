@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Bot, CheckCircle2, Flag, Mail, NotebookPen, Sparkles, TriangleAlert } from "lucide-react";
 import {
-  useDraftNextStep, useGetCampaignSuspense, useListSellersSuspense, useLogAction, useWorkQueueSuspense,
+  useDraftNextStep, useGetCampaignSuspense, useListSellersSuspense, useLogAction, useMeSuspense, useWorkQueueSuspense,
   type DraftOut, type QueueItem,
 } from "@/lib/api";
 import selector from "@/lib/selector";
@@ -29,13 +29,16 @@ export const Route = createFileRoute("/_sidebar/queue")({
 function SellerPicker() {
   const { region, sellerId, setSellerId } = useFilters();
   const { data } = useListSellersSuspense({ params: { region }, ...selector() });
+  const { data: me } = useMeSuspense(selector());
   return (
     <Select value={sellerId ?? "all"} onValueChange={(v) => setSellerId(v === "all" ? null : v)}>
       <SelectTrigger className="w-72">
         <SelectValue />
       </SelectTrigger>
       <SelectContent className="max-h-80">
-        <SelectItem value="all">Sales leadership view (all sellers)</SelectItem>
+        <SelectItem value="all">
+          {me.all_regions ? "Sales leadership view (all sellers)" : "All sellers in my region"}
+        </SelectItem>
         {data.map((s) => (
           <SelectItem key={s.seller_id} value={s.seller_id}>
             {s.seller_name} · {s.sales_region}

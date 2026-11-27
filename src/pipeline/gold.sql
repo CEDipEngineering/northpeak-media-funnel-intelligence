@@ -53,7 +53,9 @@ SELECT
   CASE WHEN s.next_stage IS NULL THEN 'Open' WHEN s.next_stage = 'Lost' THEN 'Lost' ELSE 'Advanced' END AS stage_outcome,
   round((unix_timestamp(coalesce(s.exited_at, a.as_of)) - unix_timestamp(s.entered_at)) / 86400, 1) AS days_in_stage,
   o.Fiscal_Year__c AS fiscal_year,
-  concat(o.Fiscal_Year__c, ' Q', cast(floor(((month(s.entered_at) + 10) % 12) / 3) + 1 AS STRING)) AS fiscal_quarter_entered,
+  -- fiscal year AND quarter both from the stage-entry date (FY runs Feb-Jan: Feb 2026 + 11 months = Jan 2027 -> FY27)
+  concat('FY', right(cast(year(add_months(s.entered_at, 11)) AS STRING), 2), ' Q',
+         cast(floor(((month(s.entered_at) + 10) % 12) / 3) + 1 AS STRING)) AS fiscal_quarter_entered,
   c.Name AS campaign_name, c.Planned_Budget__c AS planned_budget, c.Ad_Product__c AS ad_product,
   c.Measurement_Path__c AS measurement_path, c.Primary_Competitor__c AS primary_competitor,
   d.advertiser_id, d.advertiser_name, d.category, d.advertiser_tier, d.sales_region, c.OwnerId AS seller_id, sl.seller_name
@@ -148,6 +150,7 @@ CROSS JOIN asof a
 WHERE o.`__END_AT` IS NULL AND o.StageName = 'Closed Won';
 
 CREATE OR REFRESH MATERIALIZED VIEW ${catalog}.gold.fct_jbp_pipeline
+WITH ROW FILTER ${catalog}.ops.region_filter ON (sales_region)
 COMMENT 'Open FY28 JBP negotiations and other open ad deals (Salesforce Opportunity, not yet won), with stage history depth.'
 AS SELECT o.Id AS opportunity_id, o.Name AS opportunity_name, o.Type AS deal_type, o.Fiscal_Year__c AS fiscal_year,
           o.StageName AS stage, o.ForecastCategoryName AS forecast_category, o.Probability AS probability,

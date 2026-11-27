@@ -1,7 +1,5 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 
-export const REGIONS = ["East", "Central", "West", "Canada"] as const;
-
 type Filters = {
   region: string | null;
   setRegion: (r: string | null) => void;

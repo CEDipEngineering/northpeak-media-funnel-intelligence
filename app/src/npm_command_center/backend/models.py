@@ -75,6 +75,8 @@ class MeOut(BaseModel):
     display_name: str | None
     persona: Literal["leadership", "seller"]
     seller: SellerOut | None = None
+    regions: list[str] = []
+    all_regions: bool = False
 
 
 # ---------------------------------------------------------------- Exec cockpit
